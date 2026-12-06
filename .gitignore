@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+*.deb
+*.run
+*.tar.gz
+.pytest_cache/
+.vscode/
+.idea/

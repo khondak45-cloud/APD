@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=APD
+GenericName=Awing Personal Developer
+Comment=IDE ringan untuk Arduino dan ESP-IDF
+Comment[en]=Lightweight IDE for Arduino and ESP-IDF
+Exec=apd %F
+Icon=apd
+Terminal=false
+Categories=Development;IDE;Electronics;
+Keywords=arduino;esp32;esp-idf;ide;mikrokontroler;
+MimeType=text/x-arduino;
+StartupWMClass=Apd

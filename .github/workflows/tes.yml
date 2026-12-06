@@ -1,0 +1,20 @@
+name: tes
+on: [push, pull_request]
+jobs:
+  tes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Periksa sintaks dan nama
+        run: |
+          python -m py_compile apd_app.py apd_engine.py apd_setup.py
+          python tests/cek_nama.py apd_app.py apd_engine.py apd_setup.py
+      - name: Uji engine
+        run: python tests/test_engine.py
+      - name: Uji penyiap
+        run: python tests/test_setup.py
+      - name: Uji asap tampilan (Tkinter tiruan)
+        run: python tests/uji_asap_ui.py
