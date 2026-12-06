@@ -2,90 +2,109 @@
 
 ![logo](assets/apd-128.png)
 
-IDE ringan untuk **Arduino** (lewat arduino-cli) dan **ESP-IDF**, ditulis dengan Python + Tkinter.
+A lightweight IDE for **Arduino** (through arduino-cli) and **ESP-IDF**, built with Python + Tkinter.
 
-## Memasang (semua distro Linux)
+## Installation (All Linux Distributions)
 
-Unduh `apd-0.4.0-linux.run`, lalu:
+Download `apd-0.4.0-linux.run`, then run:
 
-```
+```bash
 sh apd-0.4.0-linux.run
 ```
 
-Pemasang mengenali distro Anda (apt, dnf, pacman, zypper, apk, xbps) dan menawarkan memasang paket sistem yang
-kurang (Tkinter, zenity, pyserial). APD sendiri dipasang di folder Anda, **tanpa root**.
-Opsi: `--ya` (setuju semuanya), `--tanpa-dep` (jangan sentuh paket sistem), `--ekstrak`.
+The installer detects your Linux distribution (apt, dnf, pacman, zypper, apk, xbps) and offers to install missing system packages such as Tkinter, zenity, and pyserial. APD itself is installed in your user directory, **without requiring root privileges**.
 
-Alternatif untuk keluarga Debian/Ubuntu/Mint: `sudo apt install ./apd_0.4.0_all.deb`.
-Hapus: `sh packaging/uninstall.sh` (tambahkan `--bersih` untuk menghapus juga data dan pengaturan).
+Options: `--ya` (accept everything), `--tanpa-dep` (do not install system packages), `--ekstrak` (extract only).
 
-## Penyiap otomatis (sekali saja)
+Alternative for Debian/Ubuntu/Mint-based distributions:
 
-Saat APD pertama kali dibuka, ia mengenali sistem Anda (OS, arsitektur, distro) lalu menawarkan:
+```bash
+sudo apt install ./apd_0.4.0_all.deb
+```
 
-1. memasang **arduino-cli** build resmi yang cocok (Linux 64bit / ARM64 / ARMv7 / ARMv6 / 32bit), diverifikasi SHA-256,
-   disimpan di `~/.local/share/apd/bin` tanpa root
-2. membuat folder dan konfigurasi arduino-cli (`~/Arduino`, `~/.arduino15`)
-3. (opsional) memasang board ESP32 (unduhan besar)
-4. (opsional) izin port serial (grup `dialout`/`uucp`, meminta kata sandi lewat pkexec)
+Uninstall:
 
-Anda hanya menyetujui. Setelah selesai atau dilewati, penyiap **tidak muncul lagi**. Pengguna lama yang
-arduino-cli-nya sudah lengkap tidak ditanya apa pun. Kalau ada langkah gagal (mis. tidak ada internet), APD
-bertanya lagi pada pembukaan berikutnya sampai berhasil atau Anda memilih Lewati.
-Menjalankannya manual: **Pengaturan > Jalankan penyiap awal lagi**. Windows menyusul.
+```bash
+sh packaging/uninstall.sh
+```
 
-## Yang dibutuhkan
+Add `--bersih` to also remove application data and settings.
 
-| Keperluan | Cara |
+## Automatic Setup (One-Time)
+
+When APD is launched for the first time, it detects your system (OS, architecture, and distribution), then offers to:
+
+1. Install the appropriate official **arduino-cli** build (Linux 64-bit / ARM64 / ARMv7 / ARMv6 / 32-bit), verified using SHA-256 and stored in `~/.local/share/apd/bin` without root privileges.
+2. Create the arduino-cli directories and configuration (`~/Arduino`, `~/.arduino15`).
+3. Optionally install ESP32 board support (a large download).
+4. Optionally configure serial port permissions (the `dialout`/`uucp` groups, requesting your password through pkexec).
+
+Simply approve the setup. Once completed or skipped, the setup wizard will not appear again.
+
+Existing users with a complete arduino-cli installation will not be prompted.
+
+If a step fails (for example, due to no internet connection), APD will ask again on the next launch until setup succeeds or you choose to skip it.
+
+You can run it manually through **Settings > Run Initial Setup Again**.
+
+Windows support is planned.
+
+## Requirements
+
+| Requirement | Instructions |
 |---|---|
-| Sketch Arduino | `arduino-cli` + core board (mis. `arduino-cli core install esp32:esp32`) |
-| Proyek ESP-IDF | ESP-IDF terpasang (`./install.sh` di folder ESP-IDF, mis. `~/esp/esp-idf`) |
-| Izin port serial | `sudo usermod -aG dialout $USER`, lalu logout dan login |
+| Arduino sketches | `arduino-cli` + board core (e.g. `arduino-cli core install esp32:esp32`) |
+| ESP-IDF projects | ESP-IDF installed (run `./install.sh` in the ESP-IDF directory, e.g. `~/esp/esp-idf`) |
+| Serial port permissions | `sudo usermod -aG dialout $USER`, then log out and log back in |
 
-Tidak yakin apa yang kurang? Buka **Pengaturan > Diagnosa**.
+Not sure what is missing? Open **Settings > Diagnostics**.
 
-## Memakai ESP-IDF
+## Using ESP-IDF
 
-1. Buka panel **ESP-IDF** di samping. Kalau ESP-IDF tidak ditemukan otomatis, pilih foldernya (yang berisi `export.sh`).
-2. **Proyek ESP-IDF baru...** membuat kerangka proyek (CMakeLists.txt + main/main.c), atau **Buka proyek ESP-IDF...**.
-   Membuka file apa pun di dalam proyek ESP-IDF juga otomatis mengaktifkan mode ESP-IDF.
-3. Pilih chip lalu **Set target**. **Konfigurasi (menuconfig)** terbuka di jendela terminal.
-4. Tombol di toolbar: **Compile** = build, **Upload** = flash, **Jalankan** = flash lalu buka Serial Monitor.
-5. File `.c`/`.cpp` baru di `main/` otomatis didaftarkan ke `main/CMakeLists.txt`.
+1. Open the **ESP-IDF** side panel. If ESP-IDF is not detected automatically, select its directory (the one containing `export.sh`).
+2. **New ESP-IDF Project...** creates a project template (`CMakeLists.txt` + `main/main.c`), or choose **Open ESP-IDF Project...**. Opening any file inside an ESP-IDF project also automatically activates ESP-IDF mode.
+3. Select your chip, then click **Set Target**. **Configuration (menuconfig)** opens in a terminal window.
+4. Toolbar buttons:
+   - **Compile** = build
+   - **Upload** = flash
+   - **Run** = flash and open the Serial Monitor
+5. New `.c`/`.cpp` files inside `main/` are automatically registered in `main/CMakeLists.txt`.
 
-## Tombol dan pintasan
+## Keyboard Shortcuts
 
-| | |
+| Shortcut | Action |
 |---|---|
-| Ctrl+N / Ctrl+O / Ctrl+S | Sketch baru / Buka / Simpan semua |
-| Ctrl+Shift+N | File baru di proyek |
+| Ctrl+N / Ctrl+O / Ctrl+S | New sketch / Open / Save all |
+| Ctrl+Shift+N | New file in project |
 | Ctrl+R / Ctrl+U / Ctrl+Shift+U | Compile / Upload / Upload + Monitor |
-| Ctrl+Space | Saran kata |
-| Ctrl+D, Alt+Atas/Bawah, Ctrl+/ | Duplikat baris, pindah baris, komentar |
-| Ctrl+F, Ctrl+W | Cari, tutup tab (klik tengah pada tab juga bisa) |
+| Ctrl+Space | Code completion suggestions |
+| Ctrl+D, Alt+Up/Down, Ctrl+/ | Duplicate line, move line, comment |
+| Ctrl+F, Ctrl+W | Find, close tab (middle-click on a tab also works) |
 
-Klik dua kali baris `error` di tab Output untuk loncat ke barisnya.
+Double-click an `error` line in the Output tab to jump to its location.
 
-## Susunan kode
+## Code Structure
 
-```
-apd_engine.py   mesin: config, proses, arduino-cli, ESP-IDF, serial (tanpa Tkinter, ada uji unit)
-apd_setup.py    penyiap awal: deteksi sistem, unduh arduino-cli terverifikasi, setup (ada uji unit)
-apd_app.py      tampilan Tkinter
-assets/         logo (SVG, PNG, ICO)
+```text
+apd_engine.py   Core engine: config, processes, arduino-cli, ESP-IDF, serial (no Tkinter, includes unit tests)
+apd_setup.py    Initial setup: system detection, verified arduino-cli download, setup (includes unit tests)
+apd_app.py      Tkinter interface
+assets/         Logo (SVG, PNG, ICO)
 packaging/      .desktop, install.sh (universal), buat_run.sh, buat_deb.sh
-tests/          python3 tests/test_engine.py  dan  tests/test_setup.py
-buat_ikon.py    pembuat logo
+tests/          python3 tests/test_engine.py and tests/test_setup.py
+buat_ikon.py    Logo generator
 ```
 
-Pengaturan disimpan di `~/.config/apd/config.json`.
+Settings are stored in `~/.config/apd/config.json`.
 
-## Rencana
+## Roadmap
 
-- Versi Windows (mesin sudah disiapkan lintas-platform, dukungan ESP-IDF Windows menyusul)
-- Logo saat ini sementara; ganti file di `assets/` lalu jalankan `sh packaging/buat_deb.sh`
-- Paket AppImage / Flatpak / RPM
+- Windows version (the core is already prepared for cross-platform use; Windows ESP-IDF support is planned).
+- The current logo is temporary; replace the files in `assets/` and run `sh packaging/buat_deb.sh`.
+- AppImage / Flatpak / RPM packages.
 
-## Lisensi
+## License
 
-MIT. Lihat berkas [LICENSE](LICENSE). Hak cipta (c) 2026 Alkha.
+MIT. See the [LICENSE](LICENSE) file.
+
+Copyright (c) 2026 Alkha.
