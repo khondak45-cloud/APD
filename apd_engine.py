@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (c) 2026 Alkha
 """apd_engine.py - Mesin APD (tidak memakai Tkinter, jadi bisa diuji tanpa layar).
 
 Isi:
@@ -19,8 +21,11 @@ import shutil
 import signal
 import stat
 import subprocess
+import sys
 import tempfile
 import threading
+
+from apd_i18n import tr
 
 try:  # pyserial itu opsional
     import serial as _serial
@@ -31,7 +36,7 @@ except Exception:  # noqa: BLE001 - paket tidak ada / rusak
     _list_ports = None
     ADA_PYSERIAL = False
 
-VERSI = "0.4.0"
+VERSI = "0.6.0"
 ON_WINDOWS = os.name == "nt"
 
 # =========================================================================
@@ -59,6 +64,7 @@ CONFIG_DEFAULT = {
     "idf_path": "",                  # kosong = cari otomatis
     "idf_tools_path": "",
     "idf_baud": 460800,
+    "bahasa": "auto",                # auto (ikut sistem) / id / en / ...
     "setup_selesai": False,          # penyiap awal: sekali selesai/dilewati, tidak muncul lagi
     "setup_info": {},                # catatan hasil penyiap (status, OS, arsitektur, waktu)
 }
@@ -128,9 +134,13 @@ def muat_config(path=None):
     for p in kandidat:
         try:
             with open(p, encoding="utf-8") as f:
-                return rapikan_config(json.load(f))
+                data = json.load(f)
         except (OSError, json.JSONDecodeError):
             continue
+        hasil = rapikan_config(data)
+        if isinstance(data, dict) and "bahasa" not in data:
+            hasil["bahasa"] = "id"  # pengguna lama: tampilan tetap Indonesia sampai mereka memilih sendiri
+        return hasil
     return rapikan_config({})
 
 
@@ -248,7 +258,7 @@ class Proses:
 
     def kirim(self, data):
         if not self.aktif or not self.pakai_stdin:
-            raise OSError("proses tidak aktif")
+            raise OSError(tr("proses tidak aktif"))
         self.p.stdin.write(data)
         self.p.stdin.flush()
 
@@ -294,20 +304,20 @@ def jalankan_json(cmd, timeout=180, env=None, cwd=None):
         r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace",
                            timeout=timeout, stdin=subprocess.DEVNULL, env=env, cwd=cwd)
     except FileNotFoundError:
-        return None, f"Program tidak ditemukan: {cmd[0]}"
+        return None, tr("Program tidak ditemukan: {0}").format(cmd[0])
     except subprocess.TimeoutExpired:
-        return None, "Waktu habis."
+        return None, tr("Waktu habis.")
     except OSError as e:
         return None, str(e)
     if r.returncode != 0:
-        return None, (r.stderr.strip() or r.stdout.strip() or f"kode {r.returncode}")
+        return None, (r.stderr.strip() or r.stdout.strip() or tr("kode {0}").format(r.returncode))
     teks = r.stdout.strip()
     if not teks:
         return [], None
     try:
         data = json.loads(teks)
     except json.JSONDecodeError:
-        return None, "Format hasil tidak dikenali."
+        return None, tr("Format hasil tidak dikenali.")
     return ([] if data is None else data), None
 
 
@@ -375,17 +385,36 @@ def parse_port(data):
     return hasil
 
 
-def daftar_port_sistem():
-    """Port serial dari sistem (tanpa arduino-cli): pyserial, kalau tidak ada tebak dari /dev."""
+POLA_PORT = {"linux": ("/dev/ttyUSB*", "/dev/ttyACM*"), "darwin": ("/dev/cu.usb*", "/dev/cu.wch*", "/dev/cu.SLAB*")}
+
+
+def _urut_port(nama):
+    return [int(b) if b.isdigit() else b for b in re.split(r"(\d+)", nama)]
+
+
+def _port_windows():
+    """Port COM dari registry. Port serial bawaan papan induk (\\Device\\Serial0) tidak ikut."""
     hasil = []
-    if ADA_PYSERIAL:
-        try:
-            hasil = [p.device for p in _list_ports.comports()]
-        except Exception:  # noqa: BLE001
-            hasil = []
-    if not hasil and not ON_WINDOWS:
-        hasil = sorted(glob.glob("/dev/ttyUSB*") + glob.glob("/dev/ttyACM*"))
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"HARDWARE\DEVICEMAP\SERIALCOMM") as k:
+            for i in range(winreg.QueryInfoKey(k)[1]):
+                perangkat, port, _ = winreg.EnumValue(k, i)
+                if not re.match(r"\\Device\\Serial\d", perangkat):
+                    hasil.append(str(port))
+    except (ImportError, OSError):
+        pass
     return hasil
+
+
+def daftar_port_sistem():
+    """Nama port USB serial yang benar-benar terpasang (tanpa keterangan). Kosong kalau tidak ada."""
+    if ON_WINDOWS:
+        hasil = _port_windows()
+    else:
+        pola = POLA_PORT["darwin" if sys.platform == "darwin" else "linux"]
+        hasil = [p for pl in pola for p in glob.glob(pl)]
+    return sorted(set(hasil), key=_urut_port)
 
 
 def gabung_port(*daftar):
@@ -460,9 +489,9 @@ def parse_core(data, mode="terpasang"):
             nama = rel.get("name", "")
         info = nama
         if inst and last and inst != last:
-            info += f"  (terbaru {last})"
+            info += tr("  (terbaru {0})").format(last)
         elif inst and mode == "cari":
-            info += "  (terpasang)"
+            info += tr("  (terpasang)")
         out.append(dict(nama=pid, versi=inst or last, info=info))
     out = [o for o in out if o["nama"]]
     out.sort(key=lambda o: o["nama"].lower())
@@ -479,7 +508,7 @@ NAMA_FILE_IDF = {"CMakeLists.txt", "sdkconfig", "sdkconfig.defaults", "partition
 
 def _idf_valid(p):
     return bool(p) and os.path.isfile(os.path.join(p, "tools", "idf.py")) and \
-        os.path.isfile(os.path.join(p, "export.sh"))
+        os.path.isfile(os.path.join(p, "export.bat" if ON_WINDOWS else "export.sh"))
 
 
 def cari_idf(kustom=""):
@@ -487,7 +516,7 @@ def cari_idf(kustom=""):
     home = os.path.expanduser("~")
     langsung = [kustom and os.path.expanduser(kustom), os.environ.get("IDF_PATH"),
                 os.path.join(home, "esp", "esp-idf"), os.path.join(home, "esp-idf"),
-                "/opt/esp-idf", "/opt/esp/esp-idf"]
+                "/opt/esp-idf", "/opt/esp/esp-idf", r"C:\esp\esp-idf"]
     for p in langsung:
         if _idf_valid(p):
             return p
@@ -568,12 +597,22 @@ def cmd_idf(idf_path, args):
     """Perintah 'idf.py ...' yang dibungkus supaya export.sh dimuat dulu.
     Argumen dikirim sebagai parameter posisi (tidak lewat string), jadi aman dari spasi/karakter khusus."""
     if ON_WINDOWS:
-        raise NotImplementedError("Dukungan ESP-IDF di Windows menyusul.")
-    skrip = ('IDF="$1"; shift; ARGS=("$@"); set --; '
-             '. "$IDF/export.sh" >/dev/null || '
-             '{ echo "Gagal memuat ESP-IDF (export.sh). Jalankan ./install.sh di folder ESP-IDF dulu." >&2; exit 127; }; '
+        return ["cmd", "/d", "/c", _bat_idf(), idf_path, *args]
+    skrip = ('IDF="$1"; PESAN="$2"; shift 2; ARGS=("$@"); set --; '
+             '. "$IDF/export.sh" >/dev/null || { echo "$PESAN" >&2; exit 127; }; '
              'exec idf.py "${ARGS[@]}"')
-    return ["bash", "-c", skrip, "apd-idf", idf_path, *args]
+    pesan = tr("Gagal memuat ESP-IDF (export.sh). Jalankan ./install.sh di folder ESP-IDF dulu.")
+    return ["bash", "-c", skrip, "apd-idf", idf_path, pesan, *args]
+
+
+def _bat_idf():
+    """Pembungkus Windows: muat export.bat lalu jalankan idf.py. Argumen pertama = folder ESP-IDF."""
+    path = os.path.join(folder_data(), "apd_idf.bat")
+    os.makedirs(folder_data(), exist_ok=True)
+    with open(path, "w", encoding="ascii", newline="\r\n") as f:
+        f.write('@echo off\ncall "%~1\\export.bat" >nul\nif errorlevel 1 exit /b 127\n'
+                "idf.py %2 %3 %4 %5 %6 %7 %8 %9\n")
+    return path
 
 
 def idf_args_flash(port, baud=None):
@@ -584,7 +623,9 @@ def idf_args_flash(port, baud=None):
     return args
 
 
-TEMPLATE_IDF_MAIN = """#include <stdio.h>
+def template_idf_main():
+    """Isi main.c proyek ESP-IDF baru (pesan lognya mengikuti bahasa aplikasi)."""
+    return tr("""#include <stdio.h>
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "esp_log.h"
@@ -599,13 +640,13 @@ void app_main(void)
         vTaskDelay(pdMS_TO_TICKS(1000));
     }
 }
-"""
+""")
 
 
 def buat_proyek_idf(folder, nama):
     """Buat kerangka proyek ESP-IDF minimal (CMakeLists.txt, main/main.c). Mengembalikan path main.c."""
     if not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_-]{0,62}", nama):
-        raise ValueError("Nama hanya boleh huruf, angka, garis bawah (_), dan strip (-).")
+        raise ValueError(tr("Nama hanya boleh huruf, angka, garis bawah (_), dan strip (-)."))
     akar = os.path.join(folder, nama)
     if os.path.exists(akar):
         raise FileExistsError(akar)
@@ -618,7 +659,7 @@ def buat_proyek_idf(folder, nama):
         f.write('idf_component_register(SRCS "main.c"\n                       INCLUDE_DIRS ".")\n')
     utama = os.path.join(akar, "main", "main.c")
     with open(utama, "w", encoding="utf-8") as f:
-        f.write(TEMPLATE_IDF_MAIN)
+        f.write(template_idf_main())
     with open(os.path.join(akar, ".gitignore"), "w", encoding="utf-8") as f:
         f.write("build/\nsdkconfig.old\n")
     return utama
@@ -660,16 +701,20 @@ def buka_di_terminal(idf_path, proyek, args_idf, env=None):
     """Jalankan idf.py (mis. menuconfig) di jendela terminal, karena butuh layar interaktif.
     Mengembalikan Popen, atau None kalau tidak ada emulator terminal."""
     if ON_WINDOWS:
-        return None
+        return subprocess.Popen(["cmd", "/d", "/k", _bat_idf(), idf_path, *args_idf], cwd=proyek, env=env,
+                                creationflags=subprocess.CREATE_NEW_CONSOLE)
     term = cari_terminal()
     if not term:
         return None
+    gagal = shlex.quote(tr("Gagal memuat ESP-IDF. Tekan Enter untuk menutup..."))
+    selesai = shlex.quote(tr("Selesai (kode {0}). Tekan Enter untuk menutup...")).replace("{0}", "'\"$kode\"'")
     isi = ("#!/bin/bash\n"
            f"cd {shlex.quote(proyek)} || exit 1\n"
            f". {shlex.quote(os.path.join(idf_path, 'export.sh'))} >/dev/null || "
-           "{ read -r -p 'Gagal memuat ESP-IDF. Tekan Enter untuk menutup...' _; exit 1; }\n"
+           f"{{ read -r -p {gagal} _; exit 1; }}\n"
            f"idf.py {' '.join(shlex.quote(a) for a in args_idf)}\n"
-           "kode=$?\necho\nread -r -p \"Selesai (kode $kode). Tekan Enter untuk menutup...\" _\n"
+           "kode=$?\necho\n"
+           f"read -r -p {selesai} _\n"
            'rm -f -- "$0"\n')
     fd, path = tempfile.mkstemp(prefix="apd_idf_", suffix=".sh")
     with os.fdopen(fd, "w", encoding="utf-8") as f:
@@ -685,12 +730,12 @@ def buka_di_terminal(idf_path, proyek, args_idf, env=None):
 def pesan_galat_port(e):
     teks = str(e)
     if isinstance(e, PermissionError) or "Permission denied" in teks or "Errno 13" in teks:
-        return ("Tidak ada izin membuka port.\nJalankan di terminal:\n  sudo usermod -aG dialout $USER\n"
-                "lalu logout dan login lagi.")
+        return (tr("Tidak ada izin membuka port.\nJalankan di terminal:\n  sudo usermod -aG dialout $USER\n"
+                "lalu logout dan login lagi."))
     if "busy" in teks.lower() or "Errno 16" in teks:
-        return "Port sedang dipakai program lain (mungkin monitor lain atau proses upload)."
+        return tr("Port sedang dipakai program lain (mungkin monitor lain atau proses upload).")
     if "No such file" in teks or "Errno 2" in teks:
-        return "Port tidak ditemukan. Cabut dan pasang lagi kabel USB, lalu klik refresh port."
+        return tr("Port tidak ditemukan. Cabut dan pasang lagi kabel USB, lalu klik refresh port.")
     return teks
 
 
@@ -758,7 +803,7 @@ class MonitorSerial:
 
     def _mulai_arduino(self):
         if not self.arduino.ada():
-            raise OSError("arduino-cli tidak ditemukan dan pyserial belum terpasang.")
+            raise OSError(tr("arduino-cli tidak ditemukan dan pyserial belum terpasang."))
         pr = Proses(self.arduino.monitor(self.port, self.baud), env=self.env, stdin=True)
 
         def selesai(kode):
@@ -782,7 +827,7 @@ class MonitorSerial:
         elif self._proses is not None:
             self._proses.kirim(data)
         else:
-            raise OSError("monitor belum berjalan")
+            raise OSError(tr("monitor belum berjalan"))
 
     def ganti_baud(self, baud):
         """True kalau diganti langsung; False kalau monitor harus dimulai ulang."""
@@ -838,26 +883,26 @@ def diagnosa(cfg):
     ac = ArduinoCLI(cfg.get("arduino_cli", ""))
     env = lingkungan(cfg)
     if ac.ada():
-        hasil.append(("arduino-cli", True, f"{ac.exe}  ({ac.versi(env) or 'versi tidak terbaca'})"))
+        hasil.append((tr("arduino-cli"), True, tr("{0}  ({1})").format(ac.exe, ac.versi(env) or tr('versi tidak terbaca'))))
     else:
-        hasil.append(("arduino-cli", False, "tidak ditemukan. Pasang atau isi lokasinya di Pengaturan."))
+        hasil.append((tr("arduino-cli"), False, tr("tidak ditemukan. Pasang atau isi lokasinya di Pengaturan.")))
     idf = cari_idf(cfg.get("idf_path", ""))
     if idf:
-        hasil.append(("ESP-IDF", True, f"{idf}  ({versi_idf(idf, git=True) or 'versi tidak terbaca'})"))
+        hasil.append((tr("ESP-IDF"), True, tr("{0}  ({1})").format(idf, versi_idf(idf, git=True) or tr('versi tidak terbaca'))))
     else:
-        hasil.append(("ESP-IDF", False, "tidak ditemukan (opsional, hanya untuk proyek ESP-IDF)."))
+        hasil.append((tr("ESP-IDF"), False, tr("tidak ditemukan (opsional, hanya untuk proyek ESP-IDF).")))
     hasil.append(("pyserial", ADA_PYSERIAL,
-                  "terpasang (monitor serial dua arah penuh)" if ADA_PYSERIAL
-                  else "belum ada, monitor memakai arduino-cli. Disarankan: sudo apt install python3-serial"))
+                  tr("terpasang (monitor serial dua arah penuh)") if ADA_PYSERIAL
+                  else tr("belum ada, monitor memakai arduino-cli. Disarankan: sudo apt install python3-serial")))
     dialog = shutil.which("zenity") or shutil.which("qarma") or shutil.which("kdialog")
-    hasil.append(("dialog file sistem", bool(dialog),
-                  dialog or "tidak ada. Disarankan: sudo apt install zenity"))
+    hasil.append((tr("dialog file sistem"), bool(dialog),
+                  dialog or tr("tidak ada. Disarankan: sudo apt install zenity")))
     term = cari_terminal()
-    hasil.append(("terminal (untuk menuconfig)", bool(term), term[0] if term else "tidak ditemukan"))
+    hasil.append((tr("terminal (untuk menuconfig)"), bool(term), term[0] if term else tr("tidak ditemukan")))
     grup, anggota = grup_port_serial()
     if grup:
-        hasil.append(("izin port serial", anggota,
-                      f"pengguna ada di grup {grup}" if anggota else
-                      f"pengguna belum di grup {grup}: sudo usermod -aG {grup} $USER (lalu login ulang)"))
+        hasil.append((tr("izin port serial"), anggota,
+                      tr("pengguna ada di grup {0}").format(grup) if anggota else
+                      tr("pengguna belum di grup {0}: sudo usermod -aG {1} $USER (lalu login ulang)").format(grup, grup)))
     hasil.append(("config", True, file_config()))
     return hasil

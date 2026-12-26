@@ -3,6 +3,7 @@ import http.server
 import io
 import json
 import os
+os.environ["APD_LANG"] = "id"  # uji memeriksa pesan berbahasa Indonesia
 import stat
 import sys
 import tarfile
@@ -109,7 +110,7 @@ class Dasar(unittest.TestCase):
         dasar = f"/arduino/arduino-cli/releases/download/v{self.VERSI}"
         self.srv.rute[f"{dasar}/{nama}"] = (200, {}, arsip)
         if not tanpa_checksum:
-            self.srv.rute[f"{dasar}/arduino-cli_{self.VERSI}_checksums.txt"] = (
+            self.srv.rute[f"{dasar}/{self.VERSI}-checksums.txt"] = (
                 200, {}, f"{h}  {nama}\n{'1' * 64}  lain.zip\n".encode())
         self.srv.rute["/arduino/arduino-cli/releases/latest"] = (
             302, {"Location": f"/arduino/arduino-cli/releases/tag/v{self.VERSI}"}, b"")
@@ -224,12 +225,9 @@ class UjiUnduh(Dasar):
         self.assertFalse(os.path.exists("/tmp/evil_abs.txt"))
         self.assertEqual(sorted(os.listdir(E.folder_bin_apd())), ["arduino-cli"])
 
-    def test_arsitektur_tak_didukung_dan_windows(self):
+    def test_arsitektur_tak_didukung(self):
         with self.assertRaises(S.GalatSetup):
             S.pasang_arduino_cli(dict(self.s, didukung=False, arch=None, mesin="riscv64"), log=lambda t: None)
-        with self.assertRaises(S.GalatSetup) as cm:
-            S.pasang_arduino_cli(dict(self.s, os="Windows"), log=lambda t: None)
-        self.assertIn("Windows", str(cm.exception))
 
 
 class UjiRencana(Dasar):
@@ -240,8 +238,40 @@ class UjiRencana(Dasar):
         self.assertIn("core_esp32", ids)
         self.assertTrue(S.butuh_penyiap(langkah))
 
-    def test_windows_tanpa_rencana(self):
-        self.assertEqual(S.susun_rencana(E.muat_config(), dict(self.s, os="Windows")), [])
+    def test_windows_punya_rencana(self):
+        ids = [l["id"] for l in S.susun_rencana(E.muat_config(), dict(self.s, os="Windows"))]
+        self.assertIn("arduino_cli", ids)
+
+    def test_nama_checksum_resmi(self):
+        diminta = []
+        with mock.patch.object(S, "_ambil_teks", lambda u, **k: diminta.append(u) or "x"):
+            S.ambil_checksum("d", "1.6.1")
+        self.assertEqual(diminta, ["d/1.6.1-checksums.txt"])
+
+    def test_gangguan_sementara_diulang(self):
+        n = []
+
+        def gagal_dulu():
+            n.append(1)
+            if len(n) < 3:
+                raise OSError("putus")
+            return "ok"
+        with mock.patch.object(S, "JEDA_ULANG", (0, 0)):
+            self.assertEqual(S._coba(gagal_dulu, "{0}{1}", "{0}", "u"), "ok")
+
+    def test_port_kosong_dan_nama_asli(self):
+        with mock.patch.object(E.glob, "glob", lambda p: []):
+            self.assertEqual(E.daftar_port_sistem(), [])
+        with mock.patch.object(E.glob, "glob", lambda p: ["/dev/ttyUSB10", "/dev/ttyUSB2"] if "USB" in p else []):
+            self.assertEqual(E.daftar_port_sistem(), ["/dev/ttyUSB2", "/dev/ttyUSB10"])
+
+    def test_idf_folder_orang_tidak_dihapus(self):
+        tujuan = tempfile.mkdtemp()
+        tulis_exe(os.path.join(tujuan, "catatan"), "x")
+        with mock.patch.object(S, "alat_idf_kurang", lambda: []):
+            with self.assertRaises(S.GalatSetup):
+                S.pasang_idf(self.s, log=lambda t: None, tujuan=tujuan)
+        self.assertTrue(os.path.exists(os.path.join(tujuan, "catatan")))
 
     def test_pengguna_lama_tidak_butuh_penyiap(self):
         # arduino-cli sudah ada + konfigurasi ada => tidak ada langkah wajib

@@ -7,7 +7,11 @@ PKG="$(mktemp -d)/apd_${VERSI}_all"
 SHARE="$PKG/usr/share"
 
 mkdir -p "$PKG/DEBIAN" "$PKG/usr/bin" "$SHARE/apd/assets" "$SHARE/applications" "$SHARE/doc/apd"
-cp "$RAKIT/apd_app.py" "$RAKIT/apd_engine.py" "$RAKIT/apd_setup.py" "$SHARE/apd/"
+cp "$RAKIT/apd_app.py" "$RAKIT/apd_engine.py" "$RAKIT/apd_setup.py" "$RAKIT/apd_i18n.py" "$SHARE/apd/"
+mkdir -p "$SHARE/apd/apd_ui"
+cp "$RAKIT"/apd_ui/*.py "$SHARE/apd/apd_ui/"
+mkdir -p "$SHARE/apd/locale"
+cp "$RAKIT"/locale/*.json "$SHARE/apd/locale/"
 cp "$RAKIT"/assets/*.png "$RAKIT"/assets/apd.svg "$RAKIT"/assets/apd.ico "$SHARE/apd/assets/"
 for u in 16 24 32 48 64 128 256 512; do
     mkdir -p "$SHARE/icons/hicolor/${u}x${u}/apps"
@@ -16,8 +20,8 @@ done
 mkdir -p "$SHARE/icons/hicolor/scalable/apps"
 cp "$RAKIT/assets/apd.svg" "$SHARE/icons/hicolor/scalable/apps/apd.svg"
 cp "$RAKIT/packaging/apd.desktop" "$SHARE/applications/apd.desktop"
-cp "$RAKIT/README.md" "$RAKIT/LICENSE" "$SHARE/doc/apd/"
-printf 'APD - Awing Personal Developer\nHak cipta (c) 2026 Alkha. Lisensi: MIT (lihat /usr/share/doc/apd/LICENSE).\n' > "$SHARE/doc/apd/copyright"
+cp "$RAKIT/README.md" "$RAKIT/README.en.md" "$RAKIT/LICENSE" "$SHARE/doc/apd/"
+printf 'APD - Awing Personal Developer\nHak cipta (c) 2026 Alkha. Lisensi: GPL-3.0-or-later (lihat /usr/share/doc/apd/LICENSE).\n' > "$SHARE/doc/apd/copyright"
 
 printf '#!/bin/sh\nexec python3 /usr/share/apd/apd_app.py "$@"\n' > "$PKG/usr/bin/apd"
 chmod 755 "$PKG/usr/bin/apd"

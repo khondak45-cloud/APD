@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (c) 2026 Alkha
 """apd_setup.py - Penyiap otomatis APD (tanpa Tkinter, bisa diuji).
 
 Dijalankan SEKALI saat APD pertama kali dibuka:
@@ -7,15 +9,18 @@ Dijalankan SEKALI saat APD pertama kali dibuka:
   4. (opsional) memasang board ESP32
   5. (opsional) memberi izin port serial
 Pengguna hanya diminta menyetujui. Semua langkah berjalan tanpa hak root, kecuali izin port serial
-(lewat jendela kata sandi pkexec). Windows menyusul.
+(lewat jendela kata sandi pkexec).
 """
 import getpass
 import hashlib
+import http.client
+import importlib.util
 import json
 import os
 import platform
 import re
 import shutil
+import stat
 import sys
 import tarfile
 import tempfile
@@ -26,6 +31,7 @@ import urllib.request
 import zipfile
 
 import apd_engine as E
+from apd_i18n import tr
 
 BASIS_GITHUB = os.environ.get("APD_BASIS_GITHUB", "https://github.com")
 BASIS_API = os.environ.get("APD_BASIS_API", "https://api.github.com")
@@ -87,11 +93,11 @@ def deteksi_sistem():
     return dict(os=os_nama, sistem=sistem, mesin=mesin, arch=arch,
                 distro_id=rel.get("ID", ""), distro_mirip=rel.get("ID_LIKE", ""),
                 distro=rel.get("PRETTY_NAME") or sistem, pengelola_paket=pengelola,
-                didukung=bool(os_nama in ("Linux", "macOS") and arch))
+                didukung=bool(os_nama and arch))
 
 
 def ringkas_sistem(s):
-    return f"{s['distro']} · {s['mesin']}" + (f" · build arduino-cli: {s['os']}_{s['arch']}" if s["didukung"] else "")
+    return tr("{0} · {1}").format(s['distro'], s['mesin']) + (tr(" · build arduino-cli: {0}_{1}").format(s['os'], s['arch']) if s["didukung"] else "")
 
 
 def nama_arsip(versi, s):
@@ -102,15 +108,30 @@ def nama_arsip(versi, s):
 # =========================================================================
 # 2. MENGUNDUH arduino-cli
 # =========================================================================
+JEDA_ULANG = (1, 3)  # detik; tiga kali percobaan
+
+
+def _coba(fungsi, pesan_http, pesan_lain, url):
+    """Ulangi kalau gangguan sementara (jaringan putus, server 5xx). 404 dsb. langsung dilaporkan."""
+    for jeda in (*JEDA_ULANG, None):
+        try:
+            return fungsi()
+        except urllib.error.HTTPError as e:
+            if jeda is None or not (e.code >= 500 or e.code == 429):
+                raise GalatSetup(pesan_http.format(e.code, url)) from e
+        except (urllib.error.URLError, http.client.HTTPException, OSError) as e:
+            if jeda is None:
+                raise GalatSetup(pesan_lain.format(e)) from e
+        time.sleep(jeda)
+
+
 def _ambil_teks(url, timeout=30):
     req = urllib.request.Request(url, headers={"User-Agent": UA})
-    try:
+
+    def ambil():
         with urllib.request.urlopen(req, timeout=timeout) as r:
             return r.read().decode("utf-8", "replace")
-    except urllib.error.HTTPError as e:
-        raise GalatSetup(f"Gagal mengambil data (HTTP {e.code}): {url}") from e
-    except (urllib.error.URLError, OSError) as e:
-        raise GalatSetup(f"Tidak bisa terhubung ke internet: {e}") from e
+    return _coba(ambil, tr("Gagal mengambil data (HTTP {0}): {1}"), tr("Tidak bisa terhubung ke internet: {0}"), url)
 
 
 class _TanpaRedirect(urllib.request.HTTPRedirectHandler):
@@ -135,7 +156,7 @@ def versi_terbaru(repo="arduino/arduino-cli"):
             return tag.lstrip("v")
     except (GalatSetup, json.JSONDecodeError):
         pass
-    raise GalatSetup("Tidak bisa menentukan versi arduino-cli terbaru. Periksa koneksi internet.")
+    raise GalatSetup(tr("Tidak bisa menentukan versi arduino-cli terbaru. Periksa koneksi internet."))
 
 
 def cari_hash(teks_checksum, nama):
@@ -156,7 +177,8 @@ def sha256_file(path):
 
 def unduh(url, tujuan, progres=None, timeout=30):
     req = urllib.request.Request(url, headers={"User-Agent": UA})
-    try:
+
+    def ambil():
         with urllib.request.urlopen(req, timeout=timeout) as r, open(tujuan, "wb") as f:
             total = int(r.headers.get("Content-Length") or 0)
             terima = 0
@@ -168,10 +190,21 @@ def unduh(url, tujuan, progres=None, timeout=30):
                 terima += len(blok)
                 if progres:
                     progres(terima, total)
-    except urllib.error.HTTPError as e:
-        raise GalatSetup(f"Unduhan gagal (HTTP {e.code}): {url}") from e
-    except (urllib.error.URLError, OSError) as e:
-        raise GalatSetup(f"Unduhan gagal: {e}") from e
+        if total and terima < total:
+            raise OSError(tr("unduhan terputus"))
+    _coba(ambil, tr("Unduhan gagal (HTTP {0}): {1}"), tr("Unduhan gagal: {0}"), url)
+
+
+def ambil_checksum(dasar, versi):
+    """Nama berkas checksum resmi: '<versi>-checksums.txt'. Nama lama dipakai sebagai cadangan."""
+    galat = None
+    for nama in (f"{versi}-checksums.txt", f"arduino-cli_{versi}_checksums.txt"):
+        try:
+            return _ambil_teks(f"{dasar}/{nama}")
+        except GalatSetup as e:
+            galat = galat or e
+    raise GalatSetup(tr("{0}\nAlternatif: pasang arduino-cli manual dari arduino.github.io/arduino-cli, "
+                        "lalu isi lokasinya di Pengaturan.").format(galat))
 
 
 def ekstrak_biner(arsip, tujuan):
@@ -183,7 +216,7 @@ def ekstrak_biner(arsip, tujuan):
             with zipfile.ZipFile(arsip) as z:
                 anggota = next((i for i in z.infolist() if os.path.basename(i.filename) == nama_biner), None)
                 if not anggota or anggota.file_size > BATAS_BIN:
-                    raise GalatSetup("Arsip tidak berisi arduino-cli.")
+                    raise GalatSetup(tr("Arsip tidak berisi arduino-cli."))
                 with z.open(anggota) as src, open(sementara, "wb") as dst:
                     shutil.copyfileobj(src, dst)
         else:
@@ -191,13 +224,13 @@ def ekstrak_biner(arsip, tujuan):
                 anggota = next((m for m in t.getmembers()
                                 if m.isfile() and os.path.basename(m.name) == nama_biner), None)
                 if not anggota or anggota.size > BATAS_BIN:
-                    raise GalatSetup("Arsip tidak berisi arduino-cli.")
+                    raise GalatSetup(tr("Arsip tidak berisi arduino-cli."))
                 with t.extractfile(anggota) as src, open(sementara, "wb") as dst:
                     shutil.copyfileobj(src, dst)
         os.chmod(sementara, 0o755)
         os.replace(sementara, tujuan)
     except (tarfile.TarError, zipfile.BadZipFile, EOFError) as e:
-        raise GalatSetup(f"Arsip rusak: {e}") from e
+        raise GalatSetup(tr("Arsip rusak: {0}").format(e)) from e
     finally:
         if os.path.exists(sementara):
             os.remove(sementara)
@@ -205,28 +238,25 @@ def ekstrak_biner(arsip, tujuan):
 
 def pasang_arduino_cli(s, folder_bin=None, progres=None, log=print, versi=None):
     """Unduh, verifikasi, dan pasang arduino-cli. Mengembalikan (path, versi)."""
-    if s["os"] == "Windows":
-        raise GalatSetup("Penyiap untuk Windows menyusul.")
     if not s["didukung"]:
-        raise GalatSetup(f"Arsitektur {s['mesin']} belum didukung penyiap otomatis. "
-                         "Pasang arduino-cli manual dari arduino.github.io/arduino-cli.")
+        raise GalatSetup(tr("Arsitektur {0} belum didukung penyiap otomatis. Pasang arduino-cli manual dari arduino.github.io/arduino-cli.").format(s['mesin']))
     folder_bin = folder_bin or E.folder_bin_apd()
-    log("Mencari versi arduino-cli terbaru...\n")
+    log(tr("Mencari versi arduino-cli terbaru...\n"))
     versi = versi or versi_terbaru()
     nama = nama_arsip(versi, s)
     dasar = f"{BASIS_GITHUB}/arduino/arduino-cli/releases/download/v{versi}"
-    log(f"Versi {versi}, build {s['os']}_{s['arch']}\nMengambil checksum resmi...\n")
-    hash_resmi = cari_hash(_ambil_teks(f"{dasar}/arduino-cli_{versi}_checksums.txt"), nama)
+    log(tr("Versi {0}, build {1}_{2}\nMengambil checksum resmi...\n").format(versi, s['os'], s['arch']))
+    hash_resmi = cari_hash(ambil_checksum(dasar, versi), nama)
     if not hash_resmi:
-        raise GalatSetup(f"Checksum untuk {nama} tidak ditemukan di rilis {versi}.")
+        raise GalatSetup(tr("Checksum untuk {0} tidak ditemukan di rilis {1}.").format(nama, versi))
     tmp = tempfile.mkdtemp(prefix="apd_setup_")
     try:
         arsip = os.path.join(tmp, nama)
-        log(f"Mengunduh {nama}...\n")
+        log(tr("Mengunduh {0}...\n").format(nama))
         unduh(f"{dasar}/{nama}", arsip, progres)
         if sha256_file(arsip) != hash_resmi:
-            raise GalatSetup("Checksum SHA-256 tidak cocok. Unduhan dibatalkan demi keamanan.")
-        log("Checksum cocok.\n")
+            raise GalatSetup(tr("Checksum SHA-256 tidak cocok. Unduhan dibatalkan demi keamanan."))
+        log(tr("Checksum cocok.\n"))
         os.makedirs(folder_bin, exist_ok=True)
         tujuan = os.path.join(folder_bin, "arduino-cli.exe" if s["os"] == "Windows" else "arduino-cli")
         ekstrak_biner(arsip, tujuan)
@@ -234,8 +264,8 @@ def pasang_arduino_cli(s, folder_bin=None, progres=None, log=print, versi=None):
         shutil.rmtree(tmp, ignore_errors=True)
     uji = E.jalankan_teks([tujuan, "version"], timeout=20)
     if not uji or "arduino-cli" not in uji.lower():
-        raise GalatSetup("arduino-cli terunduh tetapi tidak bisa dijalankan di sistem ini.")
-    log(f"Terpasang: {tujuan}\n")
+        raise GalatSetup(tr("arduino-cli terunduh tetapi tidak bisa dijalankan di sistem ini."))
+    log(tr("Terpasang: {0}\n").format(tujuan))
     return tujuan, versi
 
 
@@ -247,7 +277,11 @@ def folder_sketch_bawaan():
 
 
 def config_arduino_ada():
-    return os.path.isfile(os.path.join(os.path.expanduser("~"), ".arduino15", "arduino-cli.yaml"))
+    home = os.path.expanduser("~")
+    folder = [os.path.join(home, ".arduino15")]
+    if E.ON_WINDOWS:
+        folder.append(os.path.join(os.environ.get("LOCALAPPDATA") or home, "Arduino15"))
+    return any(os.path.isfile(os.path.join(d, "arduino-cli.yaml")) for d in folder)
 
 
 def siapkan_folder():
@@ -262,20 +296,20 @@ def jalankan_blok(cmd, log, env=None, batas=3600):
     try:
         pr.mulai(log, lambda k: (hasil.setdefault("k", k), selesai.set()))
     except OSError as e:
-        raise GalatSetup(f"Tidak bisa menjalankan {cmd[0]}: {e}") from e
+        raise GalatSetup(tr("Tidak bisa menjalankan {0}: {1}").format(cmd[0], e)) from e
     if not selesai.wait(batas):
         pr.hentikan()
-        raise GalatSetup("Waktu habis.")
+        raise GalatSetup(tr("Waktu habis."))
     return hasil["k"]
 
 
 def config_init(exe, log, env=None):
     if config_arduino_ada():
-        log("Konfigurasi arduino-cli sudah ada.\n")
+        log(tr("Konfigurasi arduino-cli sudah ada.\n"))
         return
     kode = jalankan_blok([exe, "config", "init"], log, env, batas=60)
     if kode != 0:
-        raise GalatSetup(f"'arduino-cli config init' gagal (kode {kode}).")
+        raise GalatSetup(tr("'arduino-cli config init' gagal (kode {0}).").format(kode))
 
 
 def tambah_url_esp32(exe, log, env=None):
@@ -284,17 +318,17 @@ def tambah_url_esp32(exe, log, env=None):
         return
     kode = jalankan_blok([exe, "config", "add", "board_manager.additional_urls", URL_ESP32_INDEX], log, env, batas=60)
     if kode != 0:
-        raise GalatSetup("Gagal menambahkan alamat indeks board ESP32.")
+        raise GalatSetup(tr("Gagal menambahkan alamat indeks board ESP32."))
 
 
 def pasang_core_esp32(exe, log, env=None):
     tambah_url_esp32(exe, log, env)
-    log("Memperbarui indeks board...\n")
+    log(tr("Memperbarui indeks board...\n"))
     if jalankan_blok([exe, "core", "update-index"], log, env, batas=600) != 0:
-        raise GalatSetup("Gagal memperbarui indeks board. Cek koneksi internet.")
-    log("Memasang core esp32:esp32 (unduhan besar, mohon sabar)...\n")
+        raise GalatSetup(tr("Gagal memperbarui indeks board. Cek koneksi internet."))
+    log(tr("Memasang core esp32:esp32 (unduhan besar, mohon sabar)...\n"))
     if jalankan_blok([exe, "core", "install", "esp32:esp32"], log, env, batas=7200) != 0:
-        raise GalatSetup("Gagal memasang core esp32:esp32.")
+        raise GalatSetup(tr("Gagal memasang core esp32:esp32."))
 
 
 def perbaiki_izin_serial(log):
@@ -303,41 +337,120 @@ def perbaiki_izin_serial(log):
         return
     user = getpass.getuser()
     if not shutil.which("pkexec"):
-        raise GalatSetup(f"Jalankan di terminal: sudo usermod -aG {grup} {user}  (lalu login ulang)")
-    log(f"Meminta izin untuk menambahkan {user} ke grup {grup}...\n")
+        raise GalatSetup(tr("Jalankan di terminal: sudo usermod -aG {0} {1}  (lalu login ulang)").format(grup, user))
+    log(tr("Meminta izin untuk menambahkan {0} ke grup {1}...\n").format(user, grup))
     kode = jalankan_blok(["pkexec", "usermod", "-aG", grup, user], log, batas=300)
     if kode != 0:
-        raise GalatSetup(f"Izin tidak diberikan atau gagal (kode {kode}). Alternatif: sudo usermod -aG {grup} {user}")
-    log("Berhasil. Logout lalu login lagi agar izin port serial berlaku.\n")
+        raise GalatSetup(tr("Izin tidak diberikan atau gagal (kode {0}). Alternatif: sudo usermod -aG {1} {2}").format(kode, grup, user))
+    log(tr("Berhasil. Logout lalu login lagi agar izin port serial berlaku.\n"))
 
 
 # =========================================================================
-# 4. RENCANA & PELAKSANAAN
+# ESP-IDF
 # =========================================================================
+URL_IDF = "https://github.com/espressif/esp-idf.git"
+CHIP_IDF = "esp32,esp32s2,esp32s3,esp32c3,esp32c6"
+RUANG_IDF = 5 * 1024 ** 3
+PERINTAH_ALAT = {
+    "apt-get": "sudo apt install git cmake ninja-build flex bison gperf python3-venv libffi-dev libssl-dev dfu-util libusb-1.0-0",
+    "dnf": "sudo dnf install git cmake ninja-build flex bison gperf python3 libffi-devel openssl-devel dfu-util libusb1",
+    "pacman": "sudo pacman -S --needed git cmake ninja flex bison gperf python dfu-util libusb",
+}
+
+
+def folder_idf_bawaan():
+    return os.path.join(os.path.expanduser("~"), "esp", "esp-idf")
+
+
+def alat_idf_kurang():
+    """Program sistem yang harus ada sebelum ESP-IDF bisa dipasang."""
+    if E.ON_WINDOWS:
+        return [] if shutil.which("git") else ["git"]
+    kurang = [n for n in ("git", "cmake", "flex", "bison", "gperf") if not shutil.which(n)]
+    if not (shutil.which("ninja") or shutil.which("ninja-build")):
+        kurang.append("ninja")
+    if not (importlib.util.find_spec("venv") and importlib.util.find_spec("ensurepip")):
+        kurang.append("python3-venv")
+    return kurang
+
+
+def _hapus_folder(path):
+    def paksa(fungsi, p, _):  # git di Windows membuat berkas hanya-baca
+        os.chmod(p, stat.S_IWRITE)
+        fungsi(p)
+    if os.path.isdir(path):
+        shutil.rmtree(path, onerror=paksa)
+
+
+def pasang_idf(s, log=print, env=None, tujuan=None, versi=None):
+    """Unduh (kalau belum ada) lalu pasang ESP-IDF rilis terbaru. Mengembalikan foldernya."""
+    tujuan = tujuan or folder_idf_bawaan()
+    kurang = alat_idf_kurang()
+    if kurang:
+        saran = PERINTAH_ALAT.get(s.get("pengelola_paket"), "")
+        if E.ON_WINDOWS:
+            saran = "https://git-scm.com/download/win"
+        raise GalatSetup(tr("Program berikut belum ada: {0}\nPasang dulu, lalu coba lagi:\n{1}").format(", ".join(kurang), saran))
+    if not E._idf_valid(tujuan):
+        if os.path.exists(tujuan) and (not os.path.isdir(tujuan) or os.listdir(tujuan)):
+            raise GalatSetup(tr("Folder {0} sudah ada tetapi bukan ESP-IDF yang utuh. Pindahkan dulu folder itu.").format(tujuan))
+        induk = os.path.dirname(tujuan)
+        os.makedirs(induk, exist_ok=True)
+        if shutil.disk_usage(induk).free < RUANG_IDF:
+            raise GalatSetup(tr("Ruang disk kurang. ESP-IDF butuh sekitar 5 GB kosong."))
+        versi = versi or versi_terbaru("espressif/esp-idf")
+        sementara = tujuan + ".parsial"
+        _hapus_folder(sementara)
+        log(tr("Mengunduh ESP-IDF v{0} (besar, bisa lama)...\n").format(versi))
+        try:
+            kode = jalankan_blok(["git", "clone", "--depth", "1", "--branch", f"v{versi}", "--recursive",
+                                  "--shallow-submodules", URL_IDF, sementara], log, env, batas=7200)
+            if kode != 0:
+                raise GalatSetup(tr("Unduhan ESP-IDF gagal (kode {0}). Cek koneksi internet lalu coba lagi.").format(kode))
+            if os.path.isdir(tujuan):
+                os.rmdir(tujuan)
+            os.rename(sementara, tujuan)
+        finally:
+            _hapus_folder(sementara)
+    log(tr("Memasang alat ESP-IDF...\n"))
+    perintah = (["cmd", "/d", "/c", os.path.join(tujuan, "install.bat"), CHIP_IDF] if E.ON_WINDOWS
+                else ["bash", os.path.join(tujuan, "install.sh"), CHIP_IDF])
+    if jalankan_blok(perintah, log, env, batas=7200) != 0:
+        raise GalatSetup(tr("Pemasangan alat ESP-IDF gagal. Lihat catatan di atas, lalu coba lagi."))
+    return tujuan
+
+
+def langkah_idf(bawaan=False):
+    return dict(id="esp_idf", wajib=False, bawaan=bawaan, judul=tr("Pasang ESP-IDF"),
+                ket=tr("Unduhan beberapa GB ke {0}. Hanya perlu untuk proyek ESP-IDF.").format(folder_idf_bawaan()))
+
+
 def susun_rencana(cfg, s):
     """Daftar langkah yang berlaku untuk sistem ini. 'wajib': tanpa ini APD belum bisa dipakai."""
-    if s["os"] == "Windows" or not s["os"]:
+    if not s["os"]:
         return []
     exe = E.ArduinoCLI(cfg.get("arduino_cli", "")).exe
     langkah = []
     if not exe:
-        langkah.append(dict(id="arduino_cli", wajib=True, judul="Pasang arduino-cli",
-                            ket=("Mengunduh build resmi " + (f"{s['os']}_{s['arch']}" if s["didukung"] else "(arsitektur belum didukung)")
-                                 + " (±15 MB), diverifikasi SHA-256, disimpan di " + E.folder_bin_apd())))
+        langkah.append(dict(id="arduino_cli", wajib=True, judul=tr("Pasang arduino-cli"),
+                            ket=(tr("Mengunduh build resmi ") + (tr("{0}_{1}").format(s['os'], s['arch']) if s["didukung"] else tr("(arsitektur belum didukung)"))
+                                 + tr(" (±15 MB), diverifikasi SHA-256, disimpan di ") + E.folder_bin_apd())))
     if not config_arduino_ada():
-        langkah.append(dict(id="config", wajib=True, judul="Buat folder dan konfigurasi",
-                            ket=f"Membuat {folder_sketch_bawaan()} dan konfigurasi arduino-cli."))
+        langkah.append(dict(id="config", wajib=True, judul=tr("Buat folder dan konfigurasi"),
+                            ket=tr("Membuat {0} dan konfigurasi arduino-cli.").format(folder_sketch_bawaan())))
     esp32_ada = False
     if exe:
         data, _ = E.jalankan_json([exe, "core", "list", "--format", "json"], timeout=30, env=E.lingkungan(cfg))
         esp32_ada = data is not None and any(p["nama"] == "esp32:esp32" for p in E.parse_core(data))
     if not esp32_ada:
-        langkah.append(dict(id="core_esp32", wajib=False, judul="Pasang board ESP32",
-                            ket="Core esp32:esp32. Unduhan besar (ratusan MB), butuh internet yang lancar."))
+        langkah.append(dict(id="core_esp32", wajib=False, judul=tr("Pasang board ESP32"),
+                            ket=tr("Core esp32:esp32. Unduhan besar (ratusan MB), butuh internet yang lancar.")))
+    if not E.cari_idf(cfg.get("idf_path", "")):
+        langkah.append(langkah_idf())
     grup, anggota = E.grup_port_serial()
     if grup and not anggota:
-        langkah.append(dict(id="izin_serial", wajib=False, judul="Izin port serial",
-                            ket=f"Menambahkan Anda ke grup {grup} supaya bisa upload ke board (minta kata sandi)."))
+        langkah.append(dict(id="izin_serial", wajib=False, judul=tr("Izin port serial"),
+                            ket=tr("Menambahkan Anda ke grup {0} supaya bisa upload ke board (minta kata sandi).").format(grup)))
     return langkah
 
 
@@ -350,7 +463,7 @@ def jalankan_rencana(ids, cfg, s, log=print, progres=None, mulai_langkah=None):
     hasil = []
     exe = E.ArduinoCLI(cfg.get("arduino_cli", "")).exe
     env = E.lingkungan(cfg)
-    for id_ in ("arduino_cli", "config", "core_esp32", "izin_serial"):
+    for id_ in ("arduino_cli", "config", "core_esp32", "esp_idf", "izin_serial"):
         if id_ not in ids:
             continue
         if mulai_langkah:
@@ -362,17 +475,20 @@ def jalankan_rencana(ids, cfg, s, log=print, progres=None, mulai_langkah=None):
             elif id_ == "config":
                 siapkan_folder()
                 if not exe:
-                    raise GalatSetup("arduino-cli belum terpasang.")
+                    raise GalatSetup(tr("arduino-cli belum terpasang."))
                 config_init(exe, log, env)
             elif id_ == "core_esp32":
                 if not exe:
-                    raise GalatSetup("arduino-cli belum terpasang.")
+                    raise GalatSetup(tr("arduino-cli belum terpasang."))
                 pasang_core_esp32(exe, log, env)
+            elif id_ == "esp_idf":
+                cfg["idf_path"] = pasang_idf(s, log=log, env=env)
+                E.simpan_config(cfg)
             elif id_ == "izin_serial":
                 perbaiki_izin_serial(log)
             hasil.append((id_, True, ""))
         except (GalatSetup, OSError) as e:
-            log(f"\n✘ {e}\n")
+            log(tr("\n✘ {0}\n").format(e))
             hasil.append((id_, False, str(e)))
             if id_ == "arduino_cli":  # langkah lain bergantung padanya
                 break

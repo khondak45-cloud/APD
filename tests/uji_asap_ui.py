@@ -2,6 +2,7 @@
 Tujuan: menangkap NameError/AttributeError/TypeError saat aplikasi dibangun dan aksi utama dijalankan.
 (Tidak menguji tampilan; itu tetap harus dilihat langsung.)"""
 import os
+os.environ["APD_LANG"] = "id"  # uji memeriksa pesan berbahasa Indonesia
 import sys
 import tempfile
 import types
@@ -183,7 +184,7 @@ def utama():
     folder = os.path.join(tmp, "uji")
     os.makedirs(folder)
     ino = os.path.join(folder, "uji.ino")
-    open(ino, "w").write(A.TEMPLATE)
+    open(ino, "w").write(A.template_sketch())
     hasil.append(jalan("muat_file (.ino)", app.muat_file, ino))
     assert app.file == ino and app.proyek_idf is None, (app.file, app.proyek_idf)
 

@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (c) 2026 Alkha
 """Membuat logo APD: apd.svg, apd-<ukuran>.png, apd.ico  (jalankan: python3 buat_ikon.py)
 
 Konsep: papan mikrokontroler (chip) dengan sayap di tengahnya ("Awing").

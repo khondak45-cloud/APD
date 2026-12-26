@@ -7,8 +7,12 @@ VERSI="$(python3 -c "import sys; sys.path.insert(0,'$RAKIT'); import apd_engine;
 TMP="$(mktemp -d)"
 STAGE="$TMP/apd-$VERSI"
 mkdir -p "$STAGE/assets" "$STAGE/packaging"
-cp "$RAKIT/apd_app.py" "$RAKIT/apd_engine.py" "$RAKIT/apd_setup.py" "$RAKIT/README.md" "$RAKIT/LICENSE" "$STAGE/"
+cp "$RAKIT/apd_app.py" "$RAKIT/apd_engine.py" "$RAKIT/apd_setup.py" "$RAKIT/apd_i18n.py" "$RAKIT/README.md" "$RAKIT/README.en.md" "$RAKIT/LICENSE" "$STAGE/"
+mkdir -p "$STAGE/locale"
+cp "$RAKIT"/locale/*.json "$STAGE/locale/"
 cp "$RAKIT"/assets/*.png "$RAKIT"/assets/apd.svg "$RAKIT"/assets/apd.ico "$STAGE/assets/"
+mkdir -p "$STAGE/apd_ui"
+cp "$RAKIT"/apd_ui/*.py "$STAGE/apd_ui/"
 cp "$RAKIT/packaging/install.sh" "$RAKIT/packaging/uninstall.sh" "$RAKIT/packaging/apd.desktop" "$STAGE/packaging/"
 tar -C "$TMP" -czf "$TMP/muatan.tar.gz" "apd-$VERSI"
 SHA="$(sha256sum "$TMP/muatan.tar.gz" | cut -d' ' -f1)"
@@ -16,10 +20,10 @@ KELUAR="$RAKIT/apd-$VERSI-linux.run"
 
 cat > "$KELUAR" <<HEADER
 #!/bin/sh
-# APD $VERSI - pemasang universal Linux (semua distro)
-#   sh apd-$VERSI-linux.run              pasang (tanya dulu sebelum memasang paket sistem)
-#   sh apd-$VERSI-linux.run --ya         setuju semuanya
-#   sh apd-$VERSI-linux.run --ekstrak    hanya ekstrak ke folder saat ini
+# APD $VERSI - universal Linux installer / pemasang universal Linux (semua distro)
+#   sh apd-$VERSI-linux.run              install (asks before installing system packages) / pasang
+#   sh apd-$VERSI-linux.run --ya         agree to everything / setuju semuanya (--yes)
+#   sh apd-$VERSI-linux.run --ekstrak    only extract to the current folder / hanya ekstrak (--extract)
 SHA256="$SHA"
 HEADER
 cat >> "$KELUAR" <<'BADAN'
@@ -29,13 +33,13 @@ AWAL="$(grep -a -n '^__ARSIP_DI_BAWAH__$' "$0" | head -n 1 | cut -d: -f1)"
 AWAL=$((AWAL + 1))
 tail -n +"$AWAL" "$0" > "$TMP/muatan.tar.gz"
 if command -v sha256sum >/dev/null 2>&1; then
-    [ "$(sha256sum "$TMP/muatan.tar.gz" | cut -d' ' -f1)" = "$SHA256" ] || { echo "Berkas rusak (checksum tidak cocok). Unduh ulang."; exit 1; }
+    [ "$(sha256sum "$TMP/muatan.tar.gz" | cut -d' ' -f1)" = "$SHA256" ] || { echo "Corrupt file (checksum mismatch) / Berkas rusak. Download again / Unduh ulang."; exit 1; }
 fi
-if [ "$1" = "--ekstrak" ]; then
-    tar -xzf "$TMP/muatan.tar.gz" -C "$PWD" && echo "Diekstrak ke $PWD"
+if [ "$1" = "--ekstrak" ] || [ "$1" = "--extract" ]; then
+    tar -xzf "$TMP/muatan.tar.gz" -C "$PWD" && echo "Extracted to / Diekstrak ke $PWD"
     exit 0
 fi
-tar -xzf "$TMP/muatan.tar.gz" -C "$TMP" || { echo "Gagal mengekstrak."; exit 1; }
+tar -xzf "$TMP/muatan.tar.gz" -C "$TMP" || { echo "Extraction failed / Gagal mengekstrak."; exit 1; }
 sh "$TMP"/apd-*/packaging/install.sh "$@"
 exit $?
 __ARSIP_DI_BAWAH__

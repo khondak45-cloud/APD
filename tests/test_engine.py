@@ -1,5 +1,6 @@
 import json
 import os
+os.environ["APD_LANG"] = "id"  # uji memeriksa pesan berbahasa Indonesia
 import stat
 import sys
 import tempfile

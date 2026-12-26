@@ -10,11 +10,15 @@ jobs:
           python-version: "3.12"
       - name: Periksa sintaks dan nama
         run: |
-          python -m py_compile apd_app.py apd_engine.py apd_setup.py
-          python tests/cek_nama.py apd_app.py apd_engine.py apd_setup.py
+          python -m py_compile apd_app.py apd_engine.py apd_setup.py apd_ui/*.py
+          python tests/cek_nama.py apd_app.py apd_engine.py apd_setup.py apd_ui/*.py
       - name: Uji engine
         run: python tests/test_engine.py
       - name: Uji penyiap
         run: python tests/test_setup.py
       - name: Uji asap tampilan (Tkinter tiruan)
         run: python tests/uji_asap_ui.py
+      - name: Uji bahasa
+        run: |
+          python tests/test_i18n.py
+          python tests/cek_terjemahan.py
