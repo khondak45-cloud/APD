@@ -12,7 +12,7 @@ ditulis dengan Python + Tkinter. Mendukung ESP32, ESP32-S3, ESP32-C3, dan board 
 
 ## Permohonan maaf
 
-Saya sempat salah paham soal versi Windows: berkas `apd-*-windows.zip` ternyata masih source code mentah, bukan aplikasi siap pakai. Python harus dipasang dulu, lalu jalankan `packaging\pasang_windows.bat`. Mohon maaf kalau membingungkan. Installer `.exe` sedang disiapkan dan belum diuji. — Alkha
+Saya sempat salah paham soal versi Windows: berkas `apd-*-windows.zip` ternyata masih source code mentah, bukan aplikasi siap pakai. Python harus dipasang dulu, lalu jalankan `packaging\pasang_windows.bat`. Mohon maaf kalau membingungkan. Installer `.exe` sedang disiapkan dan masih diuji. — Alkha
 
 ## Baru di 0.7.0
 
