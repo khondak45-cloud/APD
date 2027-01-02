@@ -1,115 +1,108 @@
-# APD - Awing Personal Developer
+# APD — Awing Personal Developer
 
-[Bahasa Indonesia](README.md) · **English**
+[**Bahasa Indonesia**](README.md) · **English**
 
-![logo](assets/apd-128.png)
+<div align="center">
+  <img src="assets/apd-128.png" alt="APD official logo" width="112">
+  <p><strong>A lightweight IDE for Arduino, ESP32 and ESP-IDF.</strong></p>
+</div>
 
-**A lightweight IDE for Arduino and ESP32** on Linux (Windows: experimental). Compile and upload sketches with
-**arduino-cli**, build **ESP-IDF** projects, and watch your board in the **Serial Monitor**. A lightweight Arduino IDE
-alternative for older laptops, written in Python + Tkinter. Supports ESP32, ESP32-S3, ESP32-C3 and Arduino boards.
+APD is a lightweight development environment for editing projects, compiling and uploading firmware, and monitoring serial communication through a single interface. It is built with Python and Tkinter, focusing on a practical workflow for embedded development.
 
-## Installing (every Linux distro)
+## Main features
 
-Download `apd-0.6.0-linux.run`, then:
+- Code editor and project file management.
+- Arduino CLI integration for compiling and uploading.
+- ESP-IDF workflow support.
+- Board and serial-port selection.
+- Serial Monitor and Output panel.
+- Bahasa Indonesia and English interface.
 
+## Downloads
+
+Download available packages from [GitHub Releases](https://github.com/khondak45-cloud/APD/releases).
+
+## Windows installation
+
+The Windows package prepared for version 0.7.0 is **apd-windows-installer.zip**, which contains **apd-0.7.0-setup.exe**.
+
+1. Open [GitHub Releases](https://github.com/khondak45-cloud/APD/releases).
+2. Download `apd-windows-installer.zip`.
+3. Extract the ZIP archive to a folder of your choice.
+4. Run `apd-0.7.0-setup.exe`.
+5. Follow the installer instructions until setup is complete, then launch APD from its shortcut or installation location.
+
+**Important:** the correct Windows package contains the `.exe` installer, not the project source code. The previously uploaded ZIP archive was incorrect because it contained source code. That upload has been corrected with the proper installer ZIP package.
+
+### Toolchain requirements for compiling and uploading
+
+APD provides the development interface; the relevant toolchain must still be available for the project type:
+
+- Arduino: Arduino CLI and the appropriate board core.
+- ESP32: the ESP32 board package matching your board.
+- ESP-IDF: an ESP-IDF installation; Git may be required by your setup.
+- A USB-to-serial driver matching the board's USB interface chip may need to be installed on Windows.
+
+The board's serial port is usually listed as a COM port, such as `COM3` or `COM4`.
+
+## Why is Windows 0.7.0 available before Linux 0.6.0?
+
+The Windows 0.7.0 package could be prepared earlier because of a few small changes and optimizations to the Windows development and packaging process. These changes made it possible to prepare the Windows package without waiting for the complete Linux update.
+
+Version numbers reflect package readiness on each platform, so Windows and Linux releases do not necessarily have to happen at the same time.
+
+## Linux installation
+
+Download the appropriate Linux package from [GitHub Releases](https://github.com/khondak45-cloud/APD/releases). For a universal `.run` package, run:
+
+```bash
+sh ./your-apd-package.run
 ```
-sh apd-0.6.0-linux.run
+
+For a Debian `.deb` package:
+
+```bash
+sudo apt install ./your-apd-package.deb
 ```
 
-The installer recognizes your distro (apt, dnf, pacman, zypper, apk, xbps) and offers to install missing system
-packages (Tkinter, zenity, pyserial). APD itself is installed in your own folder, **without root**.
-Options: `--yes` (agree to everything), `--no-deps` (do not touch system packages), `--extract`.
+Replace the example filename with the actual package you downloaded.
 
-Alternative for the Debian/Ubuntu/Mint family: `sudo apt install ./apd_0.6.0_all.deb`.
-Uninstall: `sh packaging/uninstall.sh` (add `--purge` to also remove data and settings).
+## Basic usage
 
-## Automatic first-run setup (once only)
+1. Create or open a sketch/project.
+2. Select the appropriate board and port.
+3. Edit code in the editor.
+4. Run Compile to build the program.
+5. Run Upload to flash the program to the board.
+6. Use the Serial Monitor to view serial output.
 
-The first time APD opens, it recognizes your system (OS, architecture, distro) and offers to:
+## Keyboard shortcuts
 
-1. install the matching official **arduino-cli** build (Linux 64bit / ARM64 / ARMv7 / ARMv6 / 32bit), verified with
-   SHA-256, stored in `~/.local/share/apd/bin`, no root needed
-2. create the folders and the arduino-cli configuration (`~/Arduino`, `~/.arduino15`)
-3. (optional) install the ESP32 board package (large download)
-4. (optional) install ESP-IDF (several GB, unchecked by default; also available from the **ESP-IDF** panel)
-5. (optional) serial port permission (group `dialout`/`uucp`, asks for your password via pkexec)
+| Shortcut | Action |
+|---|---|
+| `Ctrl+N` / `Ctrl+O` / `Ctrl+S` | New sketch / Open / Save all |
+| `Ctrl+Shift+N` | New file in project |
+| `Ctrl+R` / `Ctrl+U` / `Ctrl+Shift+U` | Compile / Upload / Upload + Monitor |
+| `Ctrl+Space` | Word suggestions |
+| `Ctrl+D`, `Alt+Up/Down`, `Ctrl+/` | Duplicate line, move line, comment |
+| `Ctrl+F`, `Ctrl+W` | Find, close tab |
 
-You only approve. Once it finishes or you skip it, the setup **never appears again**. Existing users whose
-arduino-cli is already complete are not asked anything. If a step fails (e.g. no internet), APD asks again at the
-next launch until it succeeds or you choose Skip. Run it manually from **Settings > Run the initial setup again**.
-
-## Serial ports
-
-Boards are detected automatically when plugged in or removed. The list shows only real port names
-(e.g. `/dev/ttyUSB0`, `COM3`) and stays empty when no board is connected.
-
-## Windows (experimental)
-
-Not yet tested on real Windows. To install: install Python 3 (with tcl/tk), extract `apd-0.6.0-windows.zip`, then run `packaging\pasang_windows.bat`. ESP-IDF also needs Git.
+Double-click an `error` line in the Output tab to jump to the related line.
 
 ## Language
 
-APD is available in **Bahasa Indonesia** and **English**. By default it follows the system language; change it in
-**Settings > Bahasa / Language** (applies after restarting APD). To add another language, copy `locale/en.json` to
-`locale/<code>.json`, translate the values, then run `python3 tests/cek_terjemahan.py`.
-Existing users stay on Indonesian until they choose otherwise.
+APD supports Bahasa Indonesia and English. The language setting is available under **Settings > Bahasa / Language** and takes effect after restarting the application.
 
-## Requirements
+## Contributions
 
-| Need | How |
-|---|---|
-| Arduino sketches | `arduino-cli` + a board core (e.g. `arduino-cli core install esp32:esp32`) |
-| ESP-IDF projects | ESP-IDF installed (`./install.sh` in the ESP-IDF folder, e.g. `~/esp/esp-idf`) |
-| Serial port permission | `sudo usermod -aG dialout $USER`, then log out and in |
+Bug reports, feature suggestions, documentation improvements and pull requests are welcome.
 
-Not sure what is missing? Open **Settings > Diagnostics**.
+- [Repository](https://github.com/khondak45-cloud/APD)
+- [Issues](https://github.com/khondak45-cloud/APD/issues)
+- [Releases](https://github.com/khondak45-cloud/APD/releases)
 
-## Using ESP-IDF
-
-1. Open the **ESP-IDF** panel on the side. If ESP-IDF is not found automatically, choose its folder (the one with `export.sh`).
-2. **New ESP-IDF project...** creates a project skeleton (CMakeLists.txt + main/main.c), or use **Open ESP-IDF project...**.
-   Opening any file inside an ESP-IDF project also switches on ESP-IDF mode automatically.
-3. Pick the chip and click **Set target**. **Configuration (menuconfig)** opens in a terminal window.
-4. Toolbar buttons: **Compile** = build, **Upload** = flash, **Run** = flash then open the Serial Monitor.
-5. New `.c`/`.cpp` files in `main/` are registered in `main/CMakeLists.txt` automatically.
-
-## Keys and shortcuts
-
-| | |
-|---|---|
-| Ctrl+N / Ctrl+O / Ctrl+S | New sketch / Open / Save all |
-| Ctrl+Shift+N | New file in the project |
-| Ctrl+R / Ctrl+U / Ctrl+Shift+U | Compile / Upload / Upload + Monitor |
-| Ctrl+Space | Word suggestions |
-| Ctrl+D, Alt+Up/Down, Ctrl+/ | Duplicate line, move line, comment |
-| Ctrl+F, Ctrl+W | Find, close tab (middle-click on a tab works too) |
-
-Double-click an `error` line in the Output tab to jump to that line.
-
-## Code layout
-
-```
-apd_engine.py   engine: config, processes, arduino-cli, ESP-IDF, serial (no Tkinter, unit-tested)
-apd_setup.py    first-run setup: system detection, verified arduino-cli download (unit-tested)
-apd_i18n.py     interface translation (catalogs in locale/*.json)
-apd_app.py      main Tkinter window
-apd_ui/         editor, panels, setup window, icons, theme, widgets
-assets/         logo (SVG, PNG, ICO)
-packaging/      .desktop, install.sh (universal), buat_run.sh, buat_deb.sh
-tests/          test_engine.py, test_setup.py, test_i18n.py, cek_terjemahan.py, cek_nama.py
-tools/          helper that wraps text for translation
-buat_ikon.py    logo generator
-```
-
-Settings are stored in `~/.config/apd/config.json`.
-
-## Roadmap
-
-- Test and polish Windows support
-- The logo is temporary; replace the files in `assets/` and run `sh packaging/buat_deb.sh`
-- AppImage / Flatpak / RPM packages
+When reporting an issue, include the APD version, operating system, board, error message and reproduction steps. Do not include credentials or personal information.
 
 ## License
 
-GNU GPL v3 or later (GPL-3.0-or-later). See [LICENSE](LICENSE). Copyright (c) 2026 Alkha.
-Versions 0.5.0 and earlier released under MIT remain under MIT.
+GNU GPL v3 or later (GPL-3.0-or-later). See [LICENSE](LICENSE) for the full terms.
