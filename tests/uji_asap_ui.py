@@ -210,6 +210,7 @@ def utama():
     hasil.append(jalan("fqbn_penuh", lambda: print("   ", app.fqbn_penuh())))
 
     # jalankan proses sungguhan lewat engine (echo)
+    app.proses = None  # lepas compile dari tes sebelumnya
     sel = {}
     def selesai():
         sel["ok"] = True
