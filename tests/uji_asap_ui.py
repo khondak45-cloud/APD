@@ -148,6 +148,7 @@ tmp = tempfile.mkdtemp()
 os.environ["HOME"] = tmp
 os.environ["XDG_CONFIG_HOME"] = os.path.join(tmp, "cfg")
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+sys.modules["tkinter.simpledialog"] = sys.modules["tkinter"].simpledialog = type(sys)("tkinter.simpledialog")
 import apd_app as A  # noqa: E402
 
 
