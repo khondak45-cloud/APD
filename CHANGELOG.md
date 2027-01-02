@@ -1,5 +1,18 @@
 # Catatan versi / Changelog
 
+## 0.7.0
+- OTA: waktu pencarian board 10 detik, petunjuk saat gagal, kata sandi disamarkan di Output. / OTA: 10 s discovery, failure hints, password masked.
+- Contoh program. / Example programs.
+- Windows (percobaan): build .exe dan installer lewat GitHub Actions. / Experimental Windows installer.
+
+## 0.6.2
+- Perbaikan upload OTA: compile dulu, lalu `arduino-cli upload`. / Fixed OTA upload (compile, then upload).
+
+## 0.6.1
+- Upload OTA: ketik IP board di kotak port. / OTA upload: type the board IP in the port box.
+- Serial Monitor: diagram batang. / Bar chart in Serial Monitor.
+- Ringkasan ukuran program dan RAM dalam KB/MB. / Readable size summary.
+
 ## 0.6.0
 - Lisensi berganti dari MIT ke GPL-3.0-or-later. / License changed from MIT to GPL-3.0-or-later.
 - Perbaikan: penyiap gagal mengunduh arduino-cli (nama berkas checksum salah). Gangguan jaringan diulang 3 kali.

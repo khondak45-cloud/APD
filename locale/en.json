@@ -321,5 +321,16 @@
  "Unduhan ESP-IDF gagal (kode {0}). Cek koneksi internet lalu coba lagi.": "ESP-IDF download failed (code {0}). Check your internet connection and try again.",
  "Unduhan beberapa GB ke {0}. Hanya perlu untuk proyek ESP-IDF.": "Downloads several GB to {0}. Only needed for ESP-IDF projects.",
  "unduhan terputus": "download was cut off",
- "{0}\nAlternatif: pasang arduino-cli manual dari arduino.github.io/arduino-cli, lalu isi lokasinya di Pengaturan.": "{0}\nAlternative: install arduino-cli manually from arduino.github.io/arduino-cli, then set its location in Settings."
+ "{0}\nAlternatif: pasang arduino-cli manual dari arduino.github.io/arduino-cli, lalu isi lokasinya di Pengaturan.": "{0}\nAlternative: install arduino-cli manually from arduino.github.io/arduino-cli, then set its location in Settings.",
+ "Ukuran program": "Program size",
+ "RAM variabel global": "Global variable RAM",
+ "{0}: {1} dari {2} ({3}%)\n": "{0}: {1} of {2} ({3}%)\n",
+ "OTA baru tersedia untuk sketch Arduino.": "OTA is only available for Arduino sketches for now.",
+ "Kata sandi OTA:": "OTA password:",
+ "Diagram batang": "Bar chart",
+ "Menunggu baris angka, contoh: suhu:28,lembap:70": "Waiting for a line of numbers, e.g. temp:28,humidity:70",
+ "Board tidak ditemukan di jaringan. Cek IP, WiFi, dan ArduinoOTA.handle().": "Board not found on the network. Check the IP, WiFi and ArduinoOTA.handle().",
+ "Kata sandi OTA salah.": "Wrong OTA password.",
+ "Transfer terputus. Coba upload lagi.": "Transfer interrupted. Try uploading again.",
+ "Contoh program...": "Example programs..."
 }

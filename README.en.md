@@ -8,19 +8,43 @@
 **arduino-cli**, build **ESP-IDF** projects, and watch your board in the **Serial Monitor**. A lightweight Arduino IDE
 alternative for older laptops, written in Python + Tkinter. Supports ESP32, ESP32-S3, ESP32-C3 and Arduino boards.
 
+![APD screenshot](docs/tampilan.png)
+
+## An apology
+
+I misunderstood the Windows version: `apd-*-windows.zip` is still raw source code, not a ready-to-use app. Install Python first, then run `packaging\pasang_windows.bat`. Sorry for the confusion. An `.exe` installer is in progress and not yet tested. — Alkha
+
+## New in 0.7.0
+
+- OTA: 10 s board discovery, failure hints, password masked in Output.
+- Example programs (**Files panel > Example programs...**).
+- Windows installer built by GitHub Actions (experimental).
+
+## OTA upload
+
+Upload a sketch with ArduinoOTA over USB once. Then type the board IP in the port box, click Upload and enter the OTA password.
+
+## Updating
+
+Install the new version over the old one: `sudo apt install ./apd_0.7.0_all.deb` or `sh apd-0.7.0-linux.run`, the same way you first installed it.
+
+## Building the Windows installer
+
+Push to GitHub, open **Actions > windows**, then download the `apd-windows-installer` artifact.
+
 ## Installing (every Linux distro)
 
-Download `apd-0.6.0-linux.run`, then:
+Download `apd-0.6.2-linux.run`, then:
 
 ```
-sh apd-0.6.0-linux.run
+sh apd-0.6.2-linux.run
 ```
 
 The installer recognizes your distro (apt, dnf, pacman, zypper, apk, xbps) and offers to install missing system
 packages (Tkinter, zenity, pyserial). APD itself is installed in your own folder, **without root**.
 Options: `--yes` (agree to everything), `--no-deps` (do not touch system packages), `--extract`.
 
-Alternative for the Debian/Ubuntu/Mint family: `sudo apt install ./apd_0.6.0_all.deb`.
+Alternative for the Debian/Ubuntu/Mint family: `sudo apt install ./apd_0.6.2_all.deb`.
 Uninstall: `sh packaging/uninstall.sh` (add `--purge` to also remove data and settings).
 
 ## Automatic first-run setup (once only)
@@ -45,7 +69,7 @@ Boards are detected automatically when plugged in or removed. The list shows onl
 
 ## Windows (experimental)
 
-Not yet tested on real Windows. To install: install Python 3 (with tcl/tk), extract `apd-0.6.0-windows.zip`, then run `packaging\pasang_windows.bat`. ESP-IDF also needs Git.
+Not yet tested on real Windows. To install: install Python 3 (with tcl/tk), extract `apd-0.6.2-windows.zip`, then run `packaging\pasang_windows.bat`. ESP-IDF also needs Git.
 
 ## Language
 

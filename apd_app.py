@@ -34,6 +34,7 @@ import threading
 import tkinter as tk
 from tkinter import filedialog
 from tkinter import messagebox
+from tkinter import simpledialog
 from tkinter import ttk
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -204,7 +205,7 @@ class APD(tk.Tk):
         self.btn_tema = Tombol(kanan, self, "tema", "", self.alih_mode, tr("Ganti tema cerah / gelap"))
         self.btn_tema.pack(side="right")
         Tombol(kanan, self, "refresh", "", self.refresh_port, tr("Cari ulang port")).pack(side="right")
-        self.kotak_port = ttk.Combobox(kanan, textvariable=self.var_port, width=14, state="readonly")
+        self.kotak_port = ttk.Combobox(kanan, textvariable=self.var_port, width=14)  # bisa diketik: IP untuk OTA
         self.kotak_port.pack(side="right", padx=4)
         self.kotak_port.bind("<<ComboboxSelected>>", lambda e: self.simpan_cfg())
         self.btn_board = Tombol(kanan, self, "board", "", lambda: self.alih_panel("idf" if self.mode_idf else "board"),
@@ -997,7 +998,7 @@ class APD(tk.Tk):
         self.port_terakhir = daftar
         self.kotak_port.configure(values=daftar)
         kini = self.var_port.get()
-        if kini not in daftar:
+        if kini not in daftar and not E.alamat_jaringan(kini):
             ingat = self.cfg.get("port", "")
             self.var_port.set(ingat if ingat in daftar else (daftar[-1] if daftar else ""))
         self.var_status.set(tr("{0} port terdeteksi.").format(len(daftar)))
@@ -1011,6 +1012,7 @@ class APD(tk.Tk):
     # MENJALANKAN PERINTAH
     # =====================================================================
     def cetak(self, teks, tag=None):
+        teks = E.sensor_sandi(teks)
         if tag:
             self.out.insert("end", teks, tag)
         else:
@@ -1043,9 +1045,10 @@ class APD(tk.Tk):
         self.tampil_tab("output")
         self.cetak("\n$ " + (tampil or " ".join(cmd)) + "\n", "perintah")
         pr = E.Proses(cmd, cwd=cwd, env=self.env())
+        keluaran = self._keluaran = []
         di = self.di_utama
         try:
-            pr.mulai(lambda s: di(lambda: self.cetak(s)),
+            pr.mulai(lambda s: di(lambda: (keluaran.append(s), self.cetak(s))),
                      lambda k: di(lambda: self.proses_selesai(pr, k, selesai, akhir)))
         except OSError as e:
             self.cetak(tr("Tidak bisa menjalankan perintah: {0}\nCek Pengaturan > Diagnosa untuk melihat program apa yang belum ditemukan.\n").format(e), "galat")
@@ -1065,10 +1068,22 @@ class APD(tk.Tk):
         else:
             self.cetak(tr("\n[selesai, kode {0}]\n").format(kode), "info" if kode == 0 else "galat")
             self.var_status.set(tr("Selesai.") if kode == 0 else tr("Gagal (kode {0}).").format(kode))
+            if kode != 0:
+                saran = E.petunjuk_ota("".join(getattr(self, "_keluaran", [])))
+                if saran:
+                    self.cetak(saran + "\n", "peringatan")
+            if kode == 0:
+                self.cetak_ukuran()
             if kode == 0 and selesai:
                 selesai()
         if akhir:
             akhir()
+
+    def cetak_ukuran(self):
+        nama = {"program": tr("Ukuran program"), "ram": tr("RAM variabel global")}
+        for jenis, pakai, maks in E.ringkas_ukuran("".join(getattr(self, "_keluaran", []))):
+            self.cetak(tr("{0}: {1} dari {2} ({3}%)\n").format(
+                nama[jenis], E.ukuran(pakai), E.ukuran(maks), round(pakai * 100 / maks, 1)), "info")
 
     def stop(self):
         pr = self.proses
@@ -1136,6 +1151,9 @@ class APD(tk.Tk):
         if not self.mode_idf and not self.ac.ada():
             self.kurang_arduino()
             return
+        if E.alamat_jaringan(port):
+            self.upload_ota(port)
+            return
         # Port harus bebas: tutup serial monitor dulu, nyalakan lagi setelah upload
         ulang = self.monitor.aktif() or buka_monitor
         if self.monitor.aktif():
@@ -1148,6 +1166,25 @@ class APD(tk.Tk):
                                   verbose=self.cfg["verbose_compile"] or self.cfg["verbose_upload"],
                                   warnings=self.cfg["warnings"], port=port)
             self.jalankan(cmd, akhir=akhir)
+
+    def upload_ota(self, alamat):
+        """Upload lewat WiFi. Kata sandi hanya disimpan di memori, tidak ditulis ke file atau layar."""
+        if self.mode_idf:
+            messagebox.showinfo("APD", tr("OTA baru tersedia untuk sketch Arduino."))
+            return
+        sandi = getattr(self, "sandi_ota", None)
+        if sandi is None:
+            sandi = simpledialog.askstring("APD", tr("Kata sandi OTA:"), show="*", parent=self)
+            if sandi is None:
+                return
+        self.sandi_ota = None  # diingat lagi hanya kalau upload berhasil
+        fqbn, folder = self.fqbn_penuh(), os.path.dirname(self.file)
+        verbose = self.cfg["verbose_compile"] or self.cfg["verbose_upload"]
+        cmd = self.ac.compile(fqbn, folder, verbose=verbose, warnings=self.cfg["warnings"])
+        kirim = self.ac.upload_ota(fqbn, folder, alamat, sandi, verbose=self.cfg["verbose_upload"])
+        tampil = " ".join("password=***" if a.startswith("password=") else a for a in kirim)
+        self.jalankan(cmd, selesai=lambda: self.jalankan(
+            kirim, selesai=lambda: setattr(self, "sandi_ota", sandi), tampil=tampil))
 
     def _setelah_upload(self, tampil_monitor=False):
         self.refresh_port()  # ESP32-S3 (USB native) sering berpindah port setelah di-flash

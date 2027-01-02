@@ -1,0 +1,18 @@
+name: windows
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pyinstaller pyserial
+      - run: pyinstaller --noconfirm --windowed --name APD --icon assets/apd.ico --add-data "locale;locale" --add-data "assets;assets" apd_app.py
+      - run: choco install innosetup -y
+      - run: '& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" packaging\apd.iss'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apd-windows-installer
+          path: packaging/Output/*.exe

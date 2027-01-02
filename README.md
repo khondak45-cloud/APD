@@ -8,19 +8,43 @@
 bangun proyek **ESP-IDF**, dan pantau board dengan **Serial Monitor**. Alternatif ringan Arduino IDE untuk laptop lama,
 ditulis dengan Python + Tkinter. Mendukung ESP32, ESP32-S3, ESP32-C3, dan board Arduino.
 
+![Tampilan APD](docs/tampilan.png)
+
+## Permohonan maaf
+
+Saya sempat salah paham soal versi Windows: berkas `apd-*-windows.zip` ternyata masih source code mentah, bukan aplikasi siap pakai. Python harus dipasang dulu, lalu jalankan `packaging\pasang_windows.bat`. Mohon maaf kalau membingungkan. Installer `.exe` sedang disiapkan dan belum diuji. — Alkha
+
+## Baru di 0.7.0
+
+- OTA: pencarian board 10 detik, petunjuk saat gagal, kata sandi disamarkan di Output.
+- Contoh program (panel **Berkas > Contoh program...**): Blink, HaloSerial, PindaiWiFi, DasarOTA.
+- Installer Windows lewat GitHub Actions (percobaan).
+
+## Upload OTA
+
+Upload sketch yang berisi ArduinoOTA lewat USB sekali. Setelah itu ketik IP board di kotak port, klik Upload, lalu masukkan kata sandi OTA.
+
+## Memperbarui
+
+Pasang versi baru di atas versi lama: `sudo apt install ./apd_0.7.0_all.deb` atau `sh apd-0.7.0-linux.run`. Pakai cara yang sama dengan pemasangan pertama.
+
+## Build installer Windows
+
+Push ke GitHub, buka tab **Actions > windows**, lalu unduh artifact `apd-windows-installer`.
+
 ## Memasang (semua distro Linux)
 
-Unduh `apd-0.6.0-linux.run`, lalu:
+Unduh `apd-0.6.2-linux.run`, lalu:
 
 ```
-sh apd-0.6.0-linux.run
+sh apd-0.6.2-linux.run
 ```
 
 Pemasang mengenali distro Anda (apt, dnf, pacman, zypper, apk, xbps) dan menawarkan memasang paket sistem yang
 kurang (Tkinter, zenity, pyserial). APD sendiri dipasang di folder Anda, **tanpa root**.
 Opsi: `--ya` (setuju semuanya), `--tanpa-dep` (jangan sentuh paket sistem), `--ekstrak`.
 
-Alternatif untuk keluarga Debian/Ubuntu/Mint: `sudo apt install ./apd_0.6.0_all.deb`.
+Alternatif untuk keluarga Debian/Ubuntu/Mint: `sudo apt install ./apd_0.6.2_all.deb`.
 Hapus: `sh packaging/uninstall.sh` (tambahkan `--bersih` untuk menghapus juga data dan pengaturan).
 
 ## Penyiap otomatis (sekali saja)
@@ -45,7 +69,7 @@ dan kosong kalau tidak ada board.
 
 ## Windows (percobaan)
 
-Belum diuji di Windows asli. pasang Python 3 (dengan tcl/tk), ekstrak `apd-0.6.0-windows.zip`, lalu jalankan `packaging\pasang_windows.bat`. Untuk ESP-IDF juga perlu Git.
+Belum diuji di Windows asli. pasang Python 3 (dengan tcl/tk), ekstrak `apd-0.6.2-windows.zip`, lalu jalankan `packaging\pasang_windows.bat`. Untuk ESP-IDF juga perlu Git.
 
 ## Bahasa
 

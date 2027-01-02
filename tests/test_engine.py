@@ -475,5 +475,24 @@ class UjiDiagnosa(DasarUji):
         self.assertTrue(dict((x[0], x[1]) for x in d)["arduino-cli"])
 
 
+class TesFitur061(unittest.TestCase):
+    def test_alamat_dan_ukuran(self):
+        self.assertTrue(E.alamat_jaringan("192.168.1.7"))
+        self.assertFalse(E.alamat_jaringan("/dev/ttyACM0"))
+        self.assertEqual(E.ukuran(1860832), "1.77 MB")
+        teks = "Sketch uses 1860832 bytes (35%) of program storage space. Maximum is 5242880 bytes."
+        self.assertEqual(E.ringkas_ukuran(teks), [("program", 1860832, 5242880)])
+
+    def test_angka_baris(self):
+        self.assertEqual(E.angka_baris("suhu: 28.5, lembap:70"), [("suhu", 28.5), ("lembap", 70.0)])
+        self.assertIsNone(E.angka_baris("WiFi tersambung"))
+
+    def test_perintah_ota(self):
+        self.assertNotIn("--upload", E.ArduinoCLI().compile("a:b:c", "x"))
+        cmd = E.ArduinoCLI().upload_ota("a:b:c", "x", "10.0.0.2", "rahasia")
+        self.assertIn("password=rahasia", cmd)
+        self.assertIn("network", cmd)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

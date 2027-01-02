@@ -36,7 +36,7 @@ except Exception:  # noqa: BLE001 - paket tidak ada / rusak
     _list_ports = None
     ADA_PYSERIAL = False
 
-VERSI = "0.6.0"
+VERSI = "0.7.0"
 ON_WINDOWS = os.name == "nt"
 
 # =========================================================================
@@ -364,8 +364,58 @@ class ArduinoCLI:
         args.append(folder)
         return self.cmd(*args)
 
+    def upload_ota(self, fqbn, folder, alamat, sandi, verbose=False):
+        """Upload hasil compile lewat jaringan. --upload-field hanya ada di 'upload', bukan 'compile'."""
+        args = ["upload", "--fqbn", fqbn, "-p", alamat, "--protocol", "network",
+                "--discovery-timeout", "10s", "--upload-field", "password=" + sandi]
+        if verbose:
+            args.append("--verbose")
+        args.append(folder)
+        return self.cmd(*args)
+
     def monitor(self, port, baud):
         return self.cmd("monitor", "-p", port, "-c", f"baudrate={baud}", "--quiet")
+
+
+def alamat_jaringan(port):
+    """True kalau 'port' adalah alamat IPv4 atau nama .local (upload OTA)."""
+    s = (port or "").strip()
+    if re.fullmatch(r"[A-Za-z0-9-]+\.local", s):
+        return True
+    return bool(re.fullmatch(r"(\d{1,3}\.){3}\d{1,3}", s)) and all(int(x) < 256 for x in s.split("."))
+
+
+def ukuran(n):
+    """Byte menjadi teks yang enak dibaca (1 KB = 1024 byte, sama seperti Arduino)."""
+    if n >= 1024 * 1024:
+        return f"{n / 1048576:.2f} MB"
+    if n >= 1024:
+        return f"{n / 1024:.1f} KB"
+    return f"{n} B"
+
+
+def ringkas_ukuran(teks):
+    """Ambil ukuran program dan RAM dari keluaran compile: [(jenis, terpakai, maksimum)]."""
+    teks = re.sub(r"\x1b\[[0-9;]*m", "", teks)
+    hasil = []
+    for jenis, pola in (("program", r"Sketch uses (\d+) bytes[^\n]*?Maximum is (\d+) bytes"),
+                        ("ram", r"Global variables use (\d+) bytes[^\n]*?Maximum is (\d+) bytes")):
+        m = re.search(pola, teks)
+        if m and int(m.group(2)) > 0:
+            hasil.append((jenis, int(m.group(1)), int(m.group(2))))
+    return hasil
+
+
+def angka_baris(baris):
+    """Baris 'suhu:28.5,lembap:70' atau '1 2 3' menjadi [(label, nilai)]; selain itu None."""
+    bagian = [b for b in re.split(r"[,;\t ]+", re.sub(r":\s+", ":", baris.strip())) if b]
+    hasil = []
+    for i, b in enumerate(bagian[:12]):
+        label, _, angka = b.rpartition(":")
+        if not re.fullmatch(r"[-+]?(\d+(\.\d*)?|\.\d+)", angka):
+            return None
+        hasil.append((label or str(i + 1), float(angka)))
+    return hasil or None
 
 
 def parse_port(data):
@@ -727,6 +777,21 @@ def buka_di_terminal(idf_path, proyek, args_idf, env=None):
 # =========================================================================
 # MONITOR SERIAL
 # =========================================================================
+def sensor_sandi(teks):
+    """Samarkan kata sandi OTA di teks keluaran."""
+    return re.sub(r"(--auth=|password=)[^\s\"']+", r"\1***", teks)
+
+
+def petunjuk_ota(teks):
+    if "port not found" in teks:
+        return tr("Board tidak ditemukan di jaringan. Cek IP, WiFi, dan ArduinoOTA.handle().")
+    if "Authentication Failed" in teks:
+        return tr("Kata sandi OTA salah.")
+    if "Broken pipe" in teks or "Connection reset" in teks:
+        return tr("Transfer terputus. Coba upload lagi.")
+    return ""
+
+
 def pesan_galat_port(e):
     teks = str(e)
     if isinstance(e, PermissionError) or "Permission denied" in teks or "Errno 13" in teks:

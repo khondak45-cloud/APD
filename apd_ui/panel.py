@@ -4,6 +4,7 @@
 import os
 import time
 import tkinter as tk
+from apd_ui.contoh import menu_contoh
 from tkinter import messagebox
 from tkinter import ttk
 import apd_engine as E
@@ -32,6 +33,7 @@ class PanelBerkas(ttk.Frame):
         ttk.Label(self, textvariable=self.var_nama, style="Tebal.TLabel").pack(anchor="w", pady=(10, 0))
         ttk.Label(self, textvariable=self.var_lokasi, style="Redup.TLabel", wraplength=290).pack(anchor="w")
         for teks, cmd in ((tr("Sketch baru..."), app.baru), (tr("Buka sketch..."), app.buka),
+                          (tr("Contoh program..."), lambda: menu_contoh(app)),
                           (tr("File baru di sketch..."), app.file_baru),
                           (tr("Simpan semua"), app.simpan_file),
                           (tr("Buka folder di file manager"), app.buka_folder)):
@@ -555,12 +557,19 @@ class PanelMonitor(ttk.Frame):
         ttk.Checkbutton(atas, text=tr("Autoscroll"), variable=self.var_scroll, command=self._simpan).pack(side="left", padx=4)
         ttk.Checkbutton(atas, text=tr("Timestamp"), variable=self.var_ts, command=self._simpan).pack(side="left", padx=4)
 
+        self.var_diagram = tk.BooleanVar(value=False)
+        ttk.Checkbutton(atas, text=tr("Diagram batang"), variable=self.var_diagram,
+                        command=self.alih_diagram).pack(side="left", padx=4)
+        self.sisa_baris, self.data_batang, self.gambar_antre, self.warna = "", [], False, None
         ttk.Button(atas, text=tr("Bersihkan"), style="Lembut.TButton", command=self.bersihkan).pack(side="right")
         self.btn_mulai = ttk.Button(atas, text=tr("Mulai"), command=self.alih)
         self.btn_mulai.pack(side="right", padx=6)
 
         tengah = ttk.Frame(self)
         tengah.pack(fill="both", expand=True, pady=6)
+        self.tengah = tengah
+        self.kanvas = tk.Canvas(self, height=150, bd=0, highlightthickness=0)
+        self.kanvas.bind("<Configure>", lambda e: self.gambar_batang())
         self.teks = tk.Text(tengah, wrap="word", height=8, bd=0, highlightthickness=0, padx=8, pady=6,
                             font=pilih_font(("DejaVu Sans Mono", "Liberation Mono", "Monospace"), 10))
         sb = ttk.Scrollbar(tengah, command=self.teks.yview)
@@ -580,9 +589,51 @@ class PanelMonitor(ttk.Frame):
         self.riwayat = []
         self.idx_riwayat = 0
 
+    def alih_diagram(self):
+        if self.var_diagram.get():
+            self.kanvas.pack(fill="x", pady=(6, 0), before=self.tengah)
+            self.gambar_batang()
+        else:
+            self.kanvas.pack_forget()
+
+    def umpan_diagram(self, t):
+        *baris, self.sisa_baris = (self.sisa_baris + t).split("\n")
+        self.sisa_baris = self.sisa_baris[-500:]
+        for b in reversed(baris):
+            data = E.angka_baris(b)
+            if data:
+                self.data_batang = data
+                if not self.gambar_antre:  # paling sering 10 kali per detik
+                    self.gambar_antre = True
+                    self.after(100, self.gambar_batang)
+                break
+
+    def gambar_batang(self):
+        self.gambar_antre = False
+        k = self.kanvas
+        k.delete("all")
+        if not self.var_diagram.get() or not self.warna:
+            return
+        t, data = self.warna, self.data_batang
+        if not data:
+            k.create_text(8, 8, anchor="nw", fill=t["redup"], text=tr("Menunggu baris angka, contoh: suhu:28,lembap:70"))
+            return
+        k.configure(height=max(150, 8 + 20 * len(data)))
+        puncak = max(abs(v) for _, v in data) or 1
+        lebar = max(40, k.winfo_width() - 220)
+        for i, (label, v) in enumerate(data):
+            y = 6 + i * 20
+            panjang = int(lebar * abs(v) / puncak)
+            k.create_text(100, y + 7, anchor="e", fill=t["out_fg"], text=label[:14])
+            k.create_rectangle(108, y, 108 + panjang, y + 14, width=0, fill=t["aksen"] if v >= 0 else t["redup"])
+            k.create_text(114 + panjang, y + 7, anchor="w", fill=t["out_fg"], text=f"{v:g}")
+
     def tema(self, t):
+        self.warna = t
+        self.kanvas.configure(bg=t["out_bg"])
         self.teks.configure(bg=t["out_bg"], fg=t["out_fg"], insertbackground=t["out_fg"],
                             selectbackground=t["pilih"], selectforeground=t["out_fg"])
+        self.gambar_batang()
         self.teks.tag_configure("kirim", foreground=t["aksen"])
         self.teks.tag_configure("info", foreground=t["redup"])
 
@@ -664,6 +715,7 @@ class PanelMonitor(ttk.Frame):
 
     def terima(self, t):
         t = t.replace("\r\n", "\n").replace("\r", "\n")
+        self.umpan_diagram(t)
         if self.var_ts.get():
             keluar = []
             for bagian in t.splitlines(True):
