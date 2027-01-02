@@ -1,115 +1,108 @@
-# APD - Awing Personal Developer
+# APD — Awing Personal Developer
 
 **Bahasa Indonesia** · [English](README.en.md)
 
-![logo](assets/apd-128.png)
+<div align="center">
+  <img src="assets/apd-128.png" alt="APD official logo" width="112">
+  <p><strong>IDE ringan untuk Arduino, ESP32, dan ESP-IDF.</strong></p>
+</div>
 
-**IDE ringan untuk Arduino dan ESP32** di Linux (Windows: percobaan). Compile dan upload sketch lewat **arduino-cli**,
-bangun proyek **ESP-IDF**, dan pantau board dengan **Serial Monitor**. Alternatif ringan Arduino IDE untuk laptop lama,
-ditulis dengan Python + Tkinter. Mendukung ESP32, ESP32-S3, ESP32-C3, dan board Arduino.
+APD adalah lingkungan pengembangan ringan untuk mengedit proyek, melakukan compile dan upload, serta memantau komunikasi serial melalui satu antarmuka. APD ditulis dengan Python dan Tkinter, dengan fokus pada alur kerja yang praktis untuk pengembangan embedded.
 
-## Memasang (semua distro Linux)
+## Fitur utama
 
-Unduh `apd-0.6.0-linux.run`, lalu:
+- Editor kode dan pengelolaan file proyek.
+- Integrasi Arduino CLI untuk compile dan upload.
+- Dukungan alur kerja ESP-IDF.
+- Pemilihan board dan port serial.
+- Serial Monitor dan panel Output.
+- Antarmuka Bahasa Indonesia dan English.
 
+## Unduh
+
+Unduh paket yang tersedia melalui [GitHub Releases](https://github.com/khondak45-cloud/APD/releases).
+
+## Instalasi Windows
+
+Paket Windows yang disiapkan untuk versi 0.7.0 adalah **apd-windows-installer.zip**, yang berisi installer **apd-0.7.0-setup.exe**.
+
+1. Buka [GitHub Releases](https://github.com/khondak45-cloud/APD/releases).
+2. Unduh `apd-windows-installer.zip`.
+3. Ekstrak ZIP ke folder pilihan.
+4. Jalankan `apd-0.7.0-setup.exe`.
+5. Ikuti instruksi installer hingga selesai, lalu buka APD dari shortcut atau lokasi instalasinya.
+
+**Penting:** paket Windows yang benar berisi installer `.exe`, bukan source code proyek. Arsip ZIP yang sebelumnya sempat diunggah keliru karena berisi source code. Unggahan tersebut diperbaiki dengan paket ZIP installer yang benar.
+
+### Toolchain untuk compile dan upload
+
+APD merupakan antarmuka pengembangan; toolchain yang diperlukan tetap harus tersedia sesuai jenis proyek:
+
+- Arduino: Arduino CLI dan core board yang sesuai.
+- ESP32: paket board ESP32 yang sesuai.
+- ESP-IDF: instalasi ESP-IDF; Git mungkin diperlukan oleh setup yang digunakan.
+- Driver USB-to-serial sesuai chip pada board mungkin perlu dipasang di Windows.
+
+Port board biasanya muncul sebagai nama COM, misalnya `COM3` atau `COM4`.
+
+## Mengapa Windows 0.7.0 tersedia sebelum Linux 0.6.0?
+
+Paket Windows 0.7.0 dapat disiapkan lebih awal karena ada beberapa perubahan kecil dan optimasi pada proses pengembangan serta packaging Windows. Perubahan tersebut memungkinkan paket Windows dipersiapkan tanpa menunggu seluruh pembaruan Linux selesai.
+
+Nomor versi menunjukkan kesiapan paket pada masing-masing platform; karena itu, nomor versi Windows dan Linux tidak selalu harus dirilis bersamaan.
+
+## Instalasi Linux
+
+Unduh paket Linux yang sesuai dari [GitHub Releases](https://github.com/khondak45-cloud/APD/releases). Untuk paket universal `.run`, jalankan:
+
+```bash
+sh ./nama-paket-apd.run
 ```
-sh apd-0.6.0-linux.run
+
+Untuk paket Debian `.deb`:
+
+```bash
+sudo apt install ./nama-paket-apd.deb
 ```
 
-Pemasang mengenali distro Anda (apt, dnf, pacman, zypper, apk, xbps) dan menawarkan memasang paket sistem yang
-kurang (Tkinter, zenity, pyserial). APD sendiri dipasang di folder Anda, **tanpa root**.
-Opsi: `--ya` (setuju semuanya), `--tanpa-dep` (jangan sentuh paket sistem), `--ekstrak`.
+Ganti nama contoh dengan nama file paket yang benar-benar diunduh.
 
-Alternatif untuk keluarga Debian/Ubuntu/Mint: `sudo apt install ./apd_0.6.0_all.deb`.
-Hapus: `sh packaging/uninstall.sh` (tambahkan `--bersih` untuk menghapus juga data dan pengaturan).
+## Penggunaan dasar
 
-## Penyiap otomatis (sekali saja)
+1. Buat atau buka sketch/proyek.
+2. Pilih board dan port yang sesuai.
+3. Edit kode di editor.
+4. Jalankan Compile untuk membangun program.
+5. Jalankan Upload untuk mengirim program ke board.
+6. Gunakan Serial Monitor untuk melihat keluaran serial.
 
-Saat APD pertama kali dibuka, ia mengenali sistem Anda (OS, arsitektur, distro) lalu menawarkan:
+## Pintasan keyboard
 
-1. memasang **arduino-cli** build resmi yang cocok (Linux 64bit / ARM64 / ARMv7 / ARMv6 / 32bit), diverifikasi SHA-256,
-   disimpan di `~/.local/share/apd/bin` tanpa root
-2. membuat folder dan konfigurasi arduino-cli (`~/Arduino`, `~/.arduino15`)
-3. (opsional) memasang board ESP32 (unduhan besar)
-4. (opsional) memasang ESP-IDF (beberapa GB, tidak dicentang secara bawaan; bisa juga lewat panel **ESP-IDF**)
-5. (opsional) izin port serial (grup `dialout`/`uucp`, meminta kata sandi lewat pkexec)
+| Pintasan | Fungsi |
+|---|---|
+| `Ctrl+N` / `Ctrl+O` / `Ctrl+S` | Sketch baru / Buka / Simpan semua |
+| `Ctrl+Shift+N` | File baru di proyek |
+| `Ctrl+R` / `Ctrl+U` / `Ctrl+Shift+U` | Compile / Upload / Upload + Monitor |
+| `Ctrl+Space` | Saran kata |
+| `Ctrl+D`, `Alt+Atas/Bawah`, `Ctrl+/` | Duplikat baris, pindah baris, komentar |
+| `Ctrl+F`, `Ctrl+W` | Cari, tutup tab |
 
-Anda hanya menyetujui. Setelah selesai atau dilewati, penyiap **tidak muncul lagi**. Pengguna lama yang
-arduino-cli-nya sudah lengkap tidak ditanya apa pun. Kalau ada langkah gagal (mis. tidak ada internet), APD
-bertanya lagi pada pembukaan berikutnya sampai berhasil atau Anda memilih Lewati.
-Menjalankannya manual: **Pengaturan > Jalankan penyiap awal lagi**. 
-## Port serial
-
-Board terdeteksi otomatis saat dicolok atau dicabut. Daftar port hanya berisi nama aslinya (mis. `/dev/ttyUSB0`, `COM3`)
-dan kosong kalau tidak ada board.
-
-## Windows (percobaan)
-
-Belum diuji di Windows asli. pasang Python 3 (dengan tcl/tk), ekstrak `apd-0.6.0-windows.zip`, lalu jalankan `packaging\pasang_windows.bat`. Untuk ESP-IDF juga perlu Git.
+Klik dua kali baris `error` di tab Output untuk menuju baris terkait.
 
 ## Bahasa
 
-APD tersedia dalam **Bahasa Indonesia** dan **English**. Secara bawaan mengikuti bahasa sistem; ubah di
-**Pengaturan > Bahasa / Language** (berlaku setelah APD dibuka ulang). Menambah bahasa lain: salin
-`locale/en.json` menjadi `locale/<kode>.json`, terjemahkan nilainya, lalu jalankan `python3 tests/cek_terjemahan.py`.
-Pengguna lama tetap berbahasa Indonesia sampai mereka memilih sendiri.
+APD menyediakan Bahasa Indonesia dan English. Pengaturan bahasa tersedia melalui **Pengaturan > Bahasa / Language** dan berlaku setelah aplikasi dibuka ulang.
 
-## Yang dibutuhkan
+## Kontribusi
 
-| Keperluan | Cara |
-|---|---|
-| Sketch Arduino | `arduino-cli` + core board (mis. `arduino-cli core install esp32:esp32`) |
-| Proyek ESP-IDF | ESP-IDF terpasang (`./install.sh` di folder ESP-IDF, mis. `~/esp/esp-idf`) |
-| Izin port serial | `sudo usermod -aG dialout $USER`, lalu logout dan login |
+Laporan bug, saran fitur, perbaikan dokumentasi, dan pull request dipersilakan.
 
-Tidak yakin apa yang kurang? Buka **Pengaturan > Diagnosa**.
+- [Repository](https://github.com/khondak45-cloud/APD)
+- [Issues](https://github.com/khondak45-cloud/APD/issues)
+- [Releases](https://github.com/khondak45-cloud/APD/releases)
 
-## Memakai ESP-IDF
-
-1. Buka panel **ESP-IDF** di samping. Kalau ESP-IDF tidak ditemukan otomatis, pilih foldernya (yang berisi `export.sh`).
-2. **Proyek ESP-IDF baru...** membuat kerangka proyek (CMakeLists.txt + main/main.c), atau **Buka proyek ESP-IDF...**.
-   Membuka file apa pun di dalam proyek ESP-IDF juga otomatis mengaktifkan mode ESP-IDF.
-3. Pilih chip lalu **Set target**. **Konfigurasi (menuconfig)** terbuka di jendela terminal.
-4. Tombol di toolbar: **Compile** = build, **Upload** = flash, **Jalankan** = flash lalu buka Serial Monitor.
-5. File `.c`/`.cpp` baru di `main/` otomatis didaftarkan ke `main/CMakeLists.txt`.
-
-## Tombol dan pintasan
-
-| | |
-|---|---|
-| Ctrl+N / Ctrl+O / Ctrl+S | Sketch baru / Buka / Simpan semua |
-| Ctrl+Shift+N | File baru di proyek |
-| Ctrl+R / Ctrl+U / Ctrl+Shift+U | Compile / Upload / Upload + Monitor |
-| Ctrl+Space | Saran kata |
-| Ctrl+D, Alt+Atas/Bawah, Ctrl+/ | Duplikat baris, pindah baris, komentar |
-| Ctrl+F, Ctrl+W | Cari, tutup tab (klik tengah pada tab juga bisa) |
-
-Klik dua kali baris `error` di tab Output untuk loncat ke barisnya.
-
-## Susunan kode
-
-```
-apd_engine.py   mesin: config, proses, arduino-cli, ESP-IDF, serial (tanpa Tkinter, ada uji unit)
-apd_setup.py    penyiap awal: deteksi sistem, unduh arduino-cli terverifikasi, setup (ada uji unit)
-apd_i18n.py     terjemahan antarmuka (katalog di locale/*.json)
-apd_app.py      jendela utama Tkinter
-apd_ui/         editor, panel, penyiap, ikon, tema, widget
-assets/         logo (SVG, PNG, ICO)
-packaging/      .desktop, install.sh (universal), buat_run.sh, buat_deb.sh
-tests/          test_engine.py, test_setup.py, test_i18n.py, cek_terjemahan.py, cek_nama.py
-tools/          alat pembungkus teks terjemahan
-buat_ikon.py    pembuat logo
-```
-
-Pengaturan disimpan di `~/.config/apd/config.json`.
-
-## Rencana
-
-- Menguji dan merapikan dukungan Windows
-- Logo saat ini sementara; ganti file di `assets/` lalu jalankan `sh packaging/buat_deb.sh`
-- Paket AppImage / Flatpak / RPM
+Saat melaporkan masalah, sertakan versi APD, sistem operasi, board, pesan error, dan langkah untuk mereproduksi masalah. Jangan sertakan kredensial atau informasi pribadi.
 
 ## Lisensi
 
-GNU GPL v3 atau yang lebih baru (GPL-3.0-or-later). Lihat berkas [LICENSE](LICENSE). Hak cipta (c) 2026 Alkha.
-Versi 0.5.0 dan sebelumnya yang sudah dirilis dengan MIT tetap berlisensi MIT.
+GNU GPL v3 atau yang lebih baru (GPL-3.0-or-later). Lihat [LICENSE](LICENSE) untuk ketentuan lengkap.
